@@ -189,17 +189,10 @@ def test_credentials_stay_on_the_index_origin():
         is None
     )
     assert (
-        utils_pypi.credentials_for_linked_download(
-            INDEX_CREDENTIALS, index_url, default_https_port
-        )
+        utils_pypi.credentials_for_linked_download(INDEX_CREDENTIALS, index_url, default_https_port)
         is None
     )
-    assert (
-        utils_pypi.credentials_for_linked_download(
-            None, index_url, same_origin
-        )
-        is None
-    )
+    assert utils_pypi.credentials_for_linked_download(None, index_url, same_origin) is None
 
 
 @pytest.mark.asyncio
