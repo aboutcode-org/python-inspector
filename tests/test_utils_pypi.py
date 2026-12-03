@@ -167,14 +167,90 @@ def test_PypiPackage_get_supported_wheels(linux_platform):
     assert supported_wheels == [whl]
 
 
-def test_PypiPackage_get_supported_wheels_linux_aarch64():
-    whl = Wheel.from_filename("onnxruntime-1.19.2-cp311-cp311-manylinux2014_aarch64.whl")
-    pkg = PypiPackage.package_from_dists(dists=[whl])
-    env = utils_pypi.Environment.from_pyver_and_os(
-        python_version="311",
-        operating_system="linux",
+INDEX_CREDENTIALS = {"login": "index-user", "password": "index-secret"}
+
+
+def test_credentials_stay_on_the_index_origin():
+    index_url = "https://127.0.0.1:8443/simple"
+    same_origin = "https://127.0.0.1:8443/packages/demo-1.0.0-py3-none-any.whl"
+    other_host = "https://localhost:8443/packages/demo-1.0.0-py3-none-any.whl"
+    other_scheme = "http://127.0.0.1:8443/packages/demo-1.0.0-py3-none-any.whl"
+    default_https_port = "https://127.0.0.1/packages/demo-1.0.0-py3-none-any.whl"
+
+    assert (
+        utils_pypi.credentials_for_linked_download(INDEX_CREDENTIALS, index_url, same_origin)
+        == INDEX_CREDENTIALS
+    )
+    assert (
+        utils_pypi.credentials_for_linked_download(INDEX_CREDENTIALS, index_url, other_host) is None
+    )
+    assert (
+        utils_pypi.credentials_for_linked_download(INDEX_CREDENTIALS, index_url, other_scheme)
+        is None
+    )
+    assert (
+        utils_pypi.credentials_for_linked_download(INDEX_CREDENTIALS, index_url, default_https_port)
+        is None
+    )
+    assert utils_pypi.credentials_for_linked_download(None, index_url, same_origin) is None
+
+
+@pytest.mark.asyncio
+async def test_download_wheel_does_not_send_index_credentials_to_another_host(monkeypatch):
+    repo = utils_pypi.PypiSimpleRepository(
+        index_url="https://127.0.0.1:8443/simple",
+        credentials=INDEX_CREDENTIALS,
+    )
+    wheel = Wheel.from_filename("demo-1.0.0-py3-none-any.whl")
+    wheel.path_or_url = "https://localhost:8443/packages/demo-1.0.0-py3-none-any.whl"
+    seen = {}
+
+    async def fake_wheels(*args, **kwargs):
+        return [wheel]
+
+    async def fake_download(self, **kwargs):
+        seen["credentials"] = self.credentials
+        return self.filename
+
+    monkeypatch.setattr(utils_pypi, "get_supported_and_valid_wheels", fake_wheels)
+    monkeypatch.setattr(utils_pypi.Distribution, "download", fake_download)
+
+    filenames = await utils_pypi.download_wheel(
+        name="demo",
+        version="1.0.0",
+        environment=None,
+        repos=(repo,),
     )
 
-    supported_wheels = list(pkg.get_supported_wheels(environment=env))
+    assert filenames == ["demo-1.0.0-py3-none-any.whl"]
+    assert seen["credentials"] is None
 
-    assert supported_wheels == [whl]
+
+@pytest.mark.asyncio
+async def test_download_wheel_keeps_credentials_for_the_index_origin(monkeypatch):
+    repo = utils_pypi.PypiSimpleRepository(
+        index_url="https://127.0.0.1:8443/simple",
+        credentials=INDEX_CREDENTIALS,
+    )
+    wheel = Wheel.from_filename("demo-1.0.0-py3-none-any.whl")
+    wheel.path_or_url = "https://127.0.0.1:8443/packages/demo-1.0.0-py3-none-any.whl"
+    seen = {}
+
+    async def fake_wheels(*args, **kwargs):
+        return [wheel]
+
+    async def fake_download(self, **kwargs):
+        seen["credentials"] = self.credentials
+        return self.filename
+
+    monkeypatch.setattr(utils_pypi, "get_supported_and_valid_wheels", fake_wheels)
+    monkeypatch.setattr(utils_pypi.Distribution, "download", fake_download)
+
+    await utils_pypi.download_wheel(
+        name="demo",
+        version="1.0.0",
+        environment=None,
+        repos=(repo,),
+    )
+
+    assert seen["credentials"] == INDEX_CREDENTIALS

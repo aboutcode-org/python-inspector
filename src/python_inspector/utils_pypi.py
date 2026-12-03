@@ -218,6 +218,44 @@ collect_urls = re.compile('href="([^"]+)"').findall
 ################################################################################
 
 
+def _url_origin(url):
+    """
+    Return the ``(scheme, hostname, port)`` origin of ``url``, or None.
+    """
+    parsed = urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    hostname = (parsed.hostname or "").lower()
+    if not scheme or not hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port is None:
+        if scheme == "https":
+            port = 443
+        elif scheme == "http":
+            port = 80
+        else:
+            return None
+    return scheme, hostname, port
+
+
+def credentials_for_linked_download(credentials, index_url, download_url):
+    """
+    Return ``credentials`` when ``download_url`` has the same origin as ``index_url``.
+
+    Credentials selected for a private index authorize that index origin only.
+    A wheel or sdist linked on another host must be fetched without them.
+    """
+    if not credentials:
+        return None
+    index_origin = _url_origin(index_url)
+    if not index_origin or index_origin != _url_origin(download_url):
+        return None
+    return credentials
+
+
 class DistributionNotFound(Exception):
     pass
 
@@ -258,7 +296,11 @@ async def download_wheel(
                 )
             continue
         for wheel in supported_and_valid_wheels:
-            wheel.credentials = repo.credentials
+            wheel.credentials = credentials_for_linked_download(
+                credentials=repo.credentials,
+                index_url=repo.index_url,
+                download_url=wheel.path_or_url,
+            )
             fetched_wheel_filename = await wheel.download(
                 dest_dir=dest_dir,
                 verbose=verbose,

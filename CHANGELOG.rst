@@ -1,6 +1,17 @@
 Changelog
 =========
 
+v0.15.4
+-----------
+- Stop sending private-index credentials to wheel hosts that are not the index.
+  Netrc credentials were chosen for the index hostname and stored on the
+  repository. Wheel downloads then copied those credentials onto every linked
+  wheel, and the HTTP helper sent them as Basic authentication. A private feed
+  can link a wheel on another host, such as a public mirror or CDN, so that
+  host received the index token on a new request. Credentials are now attached
+  only when the wheel URL has the same origin as the index URL: scheme,
+  hostname, and port. A wheel served by the index itself still receives them.
+
 v0.15.3
 -----------
 - Add support for PEP 751 pylock.toml lock files as input.
