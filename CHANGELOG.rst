@@ -1,6 +1,10 @@
 Changelog
 =========
 
+Unreleased
+-----------
+- Add Python 3.15 as a target version for ``--python-version``.
+
 v0.15.4
 -----------
 - Stop sending private-index credentials to wheel hosts that are not the index.
