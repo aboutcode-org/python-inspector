@@ -196,3 +196,20 @@ def test_get_index_urls():
     )
 
     assert index_urls == ("https://pypi.org/simple",)
+
+    # --index-url replaces the configured default instead of appending to it
+    index_urls = get_index_urls(
+        index_urls=("https://pypi.org/simple", "https://download.pytorch.org/whl"),
+        extra_data={"index_url": "https://private.example/simple"},
+    )
+    assert index_urls == ("https://private.example/simple",)
+
+    # --extra-index-url is still combined with the selected --index-url
+    index_urls = get_index_urls(
+        index_urls=("https://pypi.org/simple",),
+        extra_data={
+            "index_url": "https://private.example/simple",
+            "extra_index_urls": ["https://extra.example/simple"],
+        },
+    )
+    assert index_urls == ("https://private.example/simple", "https://extra.example/simple")

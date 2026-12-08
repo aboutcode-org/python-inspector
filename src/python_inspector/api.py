@@ -351,20 +351,23 @@ def resolve_dependencies(
 
 def get_index_urls(index_urls: Tuple, extra_data: Dict) -> Tuple:
     """
-    Return a list of index URLs from the extra_data.
-    The extra_data is a dictionary that may contain
-    "extra_index_urls" and "index_url" keys.
+    Return index URLs from ``index_urls`` updated with ``extra_data``.
+
+    A requirements ``--index-url`` replaces the current indexes, as pip does.
+    ``--extra-index-url`` values are appended and do not remove the current indexes.
     """
     if isinstance(index_urls, str):
         index_urls = [index_urls]
-    if isinstance(index_urls, tuple):
+    elif isinstance(index_urls, tuple):
         index_urls = list(index_urls)
+
+    index_url = extra_data.get("index_url")
+    if isinstance(index_url, str) and index_url:
+        index_urls = [index_url]
+
     extra_index_urls = extra_data.get("extra_index_urls") or []
-    index_url = extra_data.get("index_url") or []
     if isinstance(extra_index_urls, list):
         index_urls = (*index_urls, *tuple(extra_index_urls))
-    if isinstance(index_url, str):
-        index_urls = (*index_urls, *tuple([index_url]))
     return tuple(unique(index_urls))
 
 
