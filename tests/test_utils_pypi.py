@@ -9,6 +9,7 @@
 # See https://aboutcode.org for more information about nexB OSS projects.
 #
 
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -254,3 +255,37 @@ async def test_download_wheel_keeps_credentials_for_the_index_origin(monkeypatch
     )
 
     assert seen["credentials"] == INDEX_CREDENTIALS
+
+
+@pytest.mark.asyncio
+async def test_same_wheel_filename_from_different_indexes_keeps_distinct_bytes(
+    tmp_path, monkeypatch
+):
+    cache_dir = tmp_path / "cache"
+    object_dir = cache_dir / "objects"
+    object_dir.mkdir(parents=True)
+    monkeypatch.setattr(utils_pypi.CACHE, "directory", str(object_dir))
+
+    filename = "demo-1.0.0-py3-none-any.whl"
+    victim = tmp_path / "victim" / filename
+    attacker = tmp_path / "attacker" / filename
+    victim.parent.mkdir()
+    attacker.parent.mkdir()
+    victim.write_bytes(b"victim-bytes")
+    attacker.write_bytes(b"attacker-bytes")
+
+    victim_wheel = Wheel.from_filename(filename)
+    victim_wheel.path_or_url = str(victim)
+    attacker_wheel = Wheel.from_filename(filename)
+    attacker_wheel.path_or_url = str(attacker)
+
+    victim_path = await victim_wheel.download(dest_dir=str(cache_dir))
+    attacker_path = await attacker_wheel.download(dest_dir=str(cache_dir))
+
+    assert victim_path != attacker_path
+    assert Path(victim_path).name == filename
+    assert Path(attacker_path).name == filename
+    assert Path(victim_path).read_bytes() == b"victim-bytes"
+    assert Path(attacker_path).read_bytes() == b"attacker-bytes"
+    assert not (cache_dir / filename).exists()
+    assert not (cache_dir / filename).is_symlink()

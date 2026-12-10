@@ -273,8 +273,8 @@ async def download_wheel(
     """
     Download the wheels binary distribution(s) of package ``name`` and
     ``version`` matching the ``environment`` Environment constraints into the
-    ``dest_dir`` directory. Return a list of fetched_wheel_filenames, possibly
-    empty.
+    ``dest_dir`` directory. Return a list of fetched wheel cache paths, possibly
+    empty. Each path is bound to the wheel URL that was downloaded.
 
     Use the first PyPI simple repository from a list of ``repos`` that contains this wheel.
     """
@@ -698,7 +698,7 @@ class Distribution(NameVer):
     ):
         """
         Download this distribution into `dest_dir` directory.
-        Return the fetched filename.
+        Return the cache path for this distribution's own URL.
         """
         assert self.filename
         if TRACE_DEEP:
@@ -707,8 +707,7 @@ class Distribution(NameVer):
                 self.filename,
             )
 
-        # FIXME:
-        await fetch_and_save(
+        return await fetch_and_save(
             path_or_url=self.path_or_url,
             dest_dir=dest_dir,
             credentials=self.credentials,
@@ -717,7 +716,6 @@ class Distribution(NameVer):
             verbose=verbose,
             echo_func=echo_func,
         )
-        return self.filename
 
     @classmethod
     def from_link(cls, link: Link):
@@ -1899,6 +1897,30 @@ async def get_remote_file_content(
             return response.headers, await response.text() if as_text else await response.read()
 
 
+def _origin_alias_path(dest_dir, path_or_url, filename):
+    """
+    Return a cache path that belongs to ``path_or_url`` and keeps ``filename``.
+    """
+    origin_key = CACHE.sha256_hash(quote_plus(path_or_url.strip("/")))
+    safe_name = os.path.basename(filename)
+    return os.path.join(dest_dir, "origins", origin_key, safe_name)
+
+
+def _link_cached_file(cache_path, alias_path):
+    """
+    Point ``alias_path`` at ``cache_path`` without replacing another origin's alias.
+    """
+    os.makedirs(os.path.dirname(alias_path), exist_ok=True)
+    temporary = f"{alias_path}.{os.getpid()}.{time.time_ns()}.tmp"
+    try:
+        os.symlink(os.path.abspath(cache_path), temporary)
+        os.replace(temporary, alias_path)
+    except Exception:
+        if os.path.lexists(temporary):
+            os.unlink(temporary)
+        raise
+
+
 async def fetch_and_save(
     path_or_url,
     dest_dir,
@@ -1909,25 +1931,23 @@ async def fetch_and_save(
     echo_func=None,
 ):
     """
-    Fetch content at ``path_or_url`` URL or path and save this to
-    ``dest_dir/filename``. Return the fetched content. Raise an Exception on
-    errors. Treats the content as text if as_text is True otherwise as treat as
-    binary.
+    Fetch ``path_or_url`` and return the path of the cached bytes.
+
+    The returned path is specific to ``path_or_url``. A file with the same
+    ``filename`` from another index is stored separately, so another job cannot
+    retarget this path. Treats the content as text if as_text is True otherwise
+    as binary. Raise an Exception on errors.
     """
-    content, path = await CACHE.get(
+    _content, path = await CACHE.get(
         path_or_url=path_or_url,
         credentials=credentials,
         as_text=as_text,
         verbose=verbose,
         echo_func=echo_func,
     )
-
-    output = os.path.join(dest_dir, filename)
-    if os.path.exists(output):
-        os.remove(output)
-
-    os.symlink(os.path.abspath(path), output)
-    return content
+    alias_path = _origin_alias_path(dest_dir, path_or_url, filename)
+    _link_cached_file(path, alias_path)
+    return alias_path
 
 
 def get_current_indexes() -> list[PypiSimpleRepository]:
