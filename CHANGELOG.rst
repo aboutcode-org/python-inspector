@@ -1,6 +1,15 @@
 Changelog
 =========
 
+v0.15.5
+-----------
+- Honor ``--index-url`` in a requirements file by replacing the configured
+  default index. The file option was appended after the existing indexes, so
+  the default, usually public PyPI, stayed first. Resolution could then select
+  a same name and version from that default and omit dependencies that pip
+  installs from the index named in the file. ``--index-url`` now replaces the
+  current index list, and ``--extra-index-url`` is still appended.
+
 v0.15.4
 -----------
 - Stop sending private-index credentials to wheel hosts that are not the index.
