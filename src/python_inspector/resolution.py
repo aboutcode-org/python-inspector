@@ -188,7 +188,10 @@ def get_python_version_from_env_tag(python_version: str) -> str:
 
     >>> assert get_python_version_from_env_tag("310") == "3.10"
     >>> assert get_python_version_from_env_tag("39") == "3.9"
+    >>> assert get_python_version_from_env_tag("3.13") == "3.13"
     """
+    if "." in python_version:
+        return python_version
     elements = list(python_version)
     elements.insert(1, ".")
     python_version = "".join(elements)
