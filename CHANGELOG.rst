@@ -1,6 +1,16 @@
 Changelog
 =========
 
+v0.15.6
+-----------
+- Stop a shared download cache from mixing wheels that share a filename.
+  Downloads were stored by URL, then a second name ``cache/<filename>`` was
+  replaced for every later download of that filename. The resolver opened that
+  shared path, so another job using the same cache could retarget it after the
+  first download and before parse. The report still used the trusted URL and
+  digest, while the dependencies came from the other wheel. Each URL now has
+  its own cache path, and the resolver reads that path.
+
 v0.15.5
 -----------
 - Honor ``--index-url`` in a requirements file by replacing the configured
