@@ -433,14 +433,18 @@ def get_sdist_file_path_from_filename(sdist):
     hard links, are rejected. The extraction directory is created fresh and the
     package directory is validated before callers read manifests from it.
     """
-    if sdist.endswith(".tar.gz"):
-        sdist_file = sdist.rstrip(".tar.gz")
-    elif sdist.endswith(".zip"):
-        sdist_file = sdist.rstrip(".zip")
+    archive_name = os.path.basename(sdist)
+    if archive_name.endswith(".tar.gz"):
+        sdist_file = archive_name.rstrip(".tar.gz")
+    elif archive_name.endswith(".zip"):
+        sdist_file = archive_name.rstrip(".zip")
     else:
         raise Exception(f"Unable to extract sdist {sdist}")
 
-    archive_path = os.path.join(settings.CACHE_THIRDPARTY_DIR, sdist)
+    if os.path.isabs(sdist):
+        archive_path = sdist
+    else:
+        archive_path = os.path.join(settings.CACHE_THIRDPARTY_DIR, sdist)
     extraction_dir = _fresh_extraction_directory(sdist_file)
     if sdist.endswith(".tar.gz"):
         with tarfile.open(archive_path) as archive:
@@ -727,8 +731,7 @@ class PythonInputProvider(AbstractProvider):
         )
 
         if wheels:
-            for wheel in wheels:
-                wheel_location = os.path.join(settings.CACHE_THIRDPARTY_DIR, wheel)
+            for wheel_location in wheels:
                 requirements = get_requirements_from_distribution(
                     handler=PypiWheelHandler,
                     location=wheel_location,
