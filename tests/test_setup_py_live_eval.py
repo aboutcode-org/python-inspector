@@ -62,7 +62,6 @@ def test_iter_requirements_with_setup_py_noreqs(setup_py):
     assert list(iter_requirements("dev", [], setup_py)) == []
 
 
-
 def test_iter_requirements_with_distutils_fallback(tmp_path):
     """Test distutils setup.py execution using setuptools' vendored fallback."""
     setup_py = tmp_path / "setup.py"
