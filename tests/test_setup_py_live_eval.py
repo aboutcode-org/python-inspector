@@ -13,6 +13,9 @@ from os.path import abspath
 from os.path import dirname
 from os.path import join
 
+import subprocess
+import sys
+
 import pytest
 
 from python_inspector.setup_py_live_eval import iter_requirements
@@ -57,3 +60,77 @@ def test_iter_requirements_with_setup_py_noreqs(setup_py):
 
     # Dev
     assert list(iter_requirements("dev", [], setup_py)) == []
+
+
+
+def test_iter_requirements_with_distutils_fallback(tmp_path):
+    """Test distutils setup.py execution using setuptools' vendored fallback."""
+    setup_py = tmp_path / "setup.py"
+    setup_py.write_text(
+        "from distutils.core import setup\n"
+        "setup(name='sample', version='1.0', "
+        "install_requires=['demo>=1'])\n",
+        encoding="utf-8",
+    )
+
+    src_dir = abspath(join(dirname(__file__), "../src"))
+
+    code = f"""
+import importlib.abc
+import sys
+
+sys.path.insert(0, {src_dir!r})
+
+class BlockFirstDistutilsImport(importlib.abc.MetaPathFinder):
+    blocked = False
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "distutils" and not self.blocked:
+            self.blocked = True
+            raise ModuleNotFoundError("Blocked first distutils import")
+
+sys.meta_path.insert(0, BlockFirstDistutilsImport())
+
+from python_inspector.setup_py_live_eval import iter_requirements
+
+result = list(iter_requirements("pypi", [], {str(setup_py)!r}))
+assert result == ["demo>=1"], result
+"""
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_module_import_without_setuptools():
+    """Test that the module imports without setuptools or distutils."""
+    code = """
+import importlib.abc
+import sys
+
+class BlockImports(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if (
+            fullname == "setuptools"
+            or fullname.startswith("setuptools.")
+            or fullname == "distutils"
+            or fullname.startswith("distutils.")
+        ):
+            raise ModuleNotFoundError("Blocked import: " + fullname)
+
+sys.meta_path.insert(0, BlockImports())
+
+import python_inspector.setup_py_live_eval
+"""
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
