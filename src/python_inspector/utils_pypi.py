@@ -1811,7 +1811,7 @@ async def get_file_content(
         return content
 
     elif path_or_url.startswith("file://") or (
-        path_or_url.startswith("/") and os.path.exists(path_or_url)
+        os.path.isabs(path_or_url) and os.path.exists(path_or_url)
     ):
         return await get_local_file_content(path=path_or_url, as_text=as_text)
 
