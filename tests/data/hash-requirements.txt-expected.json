@@ -486,7 +486,7 @@
       "md5": "7e0b513a3a35c882aee2bc2e7e6e9848",
       "sha256": "0ed14ccfbf1c30a9072c7ca157e4319b70d65f623e91e7b32fadb2853431016e",
       "sha512": null,
-      "bug_tracking_url": null,
+      "bug_tracking_url": "https://github.com/urllib3/urllib3/issues",
       "code_view_url": "https://github.com/urllib3/urllib3",
       "vcs_url": null,
       "copyright": null,

@@ -148,7 +148,7 @@
         "Topic :: Internet",
         "Topic :: Software Development :: Libraries :: Python Modules"
       ],
-      "homepage_url": null,
+      "homepage_url": "https://github.com/gweis/isodate/",
       "download_url": "https://files.pythonhosted.org/packages/9b/40/32ce777053517be3032bb2ab3bb216959071ee0c16c761879e75c34a323e/isodate-0.7.0.tar.gz",
       "size": 29597,
       "sha1": null,

@@ -13,6 +13,7 @@ import os
 from urllib.parse import urlparse, urlunparse
 
 from typing import Dict
+from typing import Iterable
 from typing import List
 from typing import Optional
 
@@ -75,10 +76,11 @@ async def get_pypi_data_from_purl(
         return None
 
     info = response.get("info") or {}
-    homepage_url = info.get("home_page")
     project_urls = info.get("project_urls") or {}
+    homepage_url = info.get("home_page") or get_pypi_homepage_url(project_urls)
     code_view_url = get_pypi_codeview_url(project_urls)
     bug_tracking_url = get_pypi_bugtracker_url(project_urls)
+    vcs_url = get_pypi_vcs_url(project_urls)
     python_version = get_python_version_from_env_tag(python_version=environment.python_version)
     valid_distribution_urls = []
     sdist_url = await get_sdist_download_url(
@@ -176,6 +178,7 @@ async def get_pypi_data_from_purl(
             api_data_url=remove_credentials_from_url(api_url),
             bug_tracking_url=bug_tracking_url,
             code_view_url=code_view_url,
+            vcs_url=vcs_url,
             license_expression=info.get("license_expression"),
             declared_license=get_declared_license(info),
             download_url=remove_credentials_from_url(dist_url),
@@ -210,22 +213,43 @@ def choose_single_wheel(wheel_urls: List[str]) -> Optional[str]:
         return None
 
 
+def get_project_url(project_urls: Dict, labels: Iterable[str]) -> Optional[str]:
+    """
+    Return the first URL of ``project_urls`` found for one of the lowercase
+    ``labels``, in ``labels`` order. Labels are free text on PyPI: ignore case.
+
+    For example:
+    >>> get_project_url({"Issue tracker": "https://foo.org"}, ["issues", "issue tracker"])
+    'https://foo.org'
+    """
+    urls_by_label = {label.strip().lower(): url for label, url in project_urls.items()}
+    for label in labels:
+        url = urls_by_label.get(label)
+        if url:
+            return url
+    return None
+
+
+# These are the labels that _packagedcode.pypi uses for local manifests.
+
+
+def get_pypi_homepage_url(project_urls: Dict) -> Optional[str]:
+    return get_project_url(project_urls, ("homepage", "home", "website"))
+
+
 def get_pypi_bugtracker_url(project_urls: Dict) -> Optional[str]:
-    bug_tracking_url = project_urls.get("Tracker")
-    if not bug_tracking_url:
-        bug_tracking_url = project_urls.get("Issue Tracker")
-    if not bug_tracking_url:
-        bug_tracking_url = project_urls.get("Bug Tracker")
-    return bug_tracking_url
+    return get_project_url(
+        project_urls,
+        ("tracker", "issue tracker", "bug tracker", "issues", "bug reports", "github: issues"),
+    )
 
 
 def get_pypi_codeview_url(project_urls: Dict) -> Optional[str]:
-    code_view_url = project_urls.get("Source")
-    if not code_view_url:
-        code_view_url = project_urls.get("Code")
-    if not code_view_url:
-        code_view_url = project_urls.get("Source Code")
-    return code_view_url
+    return get_project_url(project_urls, ("source", "code", "source code"))
+
+
+def get_pypi_vcs_url(project_urls: Dict) -> Optional[str]:
+    return get_project_url(project_urls, ("repository", "github", "gitlab", "github: repo"))
 
 
 async def get_wheel_download_urls(
