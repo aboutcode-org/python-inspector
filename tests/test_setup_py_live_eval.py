@@ -13,6 +13,7 @@ from os.path import abspath
 from os.path import dirname
 from os.path import join
 
+import os
 import subprocess
 import sys
 
@@ -133,3 +134,61 @@ import python_inspector.setup_py_live_eval
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def test_module_import_in_venv_without_setuptools(tmp_path):
+    """Test importing the module in a fresh venv without setuptools."""
+    venv_dir = tmp_path / "venv"
+
+    subprocess.run(
+        [sys.executable, "-m", "venv", str(venv_dir)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+
+    if os.name == "nt":
+        python = venv_dir / "Scripts" / "python.exe"
+    else:
+        python = venv_dir / "bin" / "python"
+
+    dependencies = [
+        "mock>=3.0.5",
+        "commoncode>=30.0.0",
+        "packvers>=21.5",
+        "pydantic>=2.10.0",
+        "pydantic-settings>=2.8.0",
+    ]
+
+    subprocess.run(
+        [str(python), "-m", "pip", "install", *dependencies],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = abspath(join(dirname(__file__), "..", "src"))
+
+    code = """
+import importlib.util
+
+assert importlib.util.find_spec("setuptools") is None
+
+import python_inspector.setup_py_live_eval
+
+print("Import successful without setuptools")
+"""
+
+    result = subprocess.run(
+        [str(python), "-c", code],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=180,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Import successful without setuptools" in result.stdout
