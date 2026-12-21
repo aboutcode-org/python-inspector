@@ -289,3 +289,20 @@ async def test_same_wheel_filename_from_different_indexes_keeps_distinct_bytes(
     assert Path(attacker_path).read_bytes() == b"attacker-bytes"
     assert not (cache_dir / filename).exists()
     assert not (cache_dir / filename).is_symlink()
+
+
+@pytest.mark.parametrize(
+    "wheel_filename",
+    [
+        "pkg-1.0-py3-none-manylinux_2_5_x86_64.whl",
+        "pkg-1.0-py3-none-manylinux_2_12_x86_64.whl",
+        "pkg-1.0-py3-none-manylinux_2_17_x86_64.whl",
+        "pkg-1.0-py3-none-manylinux_2_18_x86_64.whl",
+        "pkg-1.0-py3-none-manylinux_2_25_x86_64.whl",
+        "pkg-1.0-py3-none-manylinux_2_34_x86_64.whl",
+    ],
+)
+def test_linux_environment_supports_pep600_manylinux_x86_64_wheels(wheel_filename):
+    environment = utils_pypi.Environment.from_pyver_and_os("311", "linux")
+    wheel = Wheel.from_filename(wheel_filename)
+    assert wheel.is_supported_by_tags(environment.tags())
