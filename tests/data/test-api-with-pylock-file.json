@@ -38,8 +38,8 @@
             "requires-python": ">=3.8",
             "environments": [
               "sys_platform == 'linux'",
-              "sys_platform == 'windows'",
-              "sys_platform == 'macos'"
+              "sys_platform == 'win32'",
+              "sys_platform == 'darwin'"
             ],
             "extra_index_urls": [
               "https://pypi.org/simple"

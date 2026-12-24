@@ -1,0 +1,1 @@
+zipp==3.8.0 ; platform_machine == "x86_64" and platform_release == "5.4.0" and platform_version == "#1 SMP"

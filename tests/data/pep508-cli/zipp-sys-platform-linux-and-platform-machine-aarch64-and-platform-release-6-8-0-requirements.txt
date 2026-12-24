@@ -1,0 +1,1 @@
+zipp==3.8.0 ; sys_platform == "linux" and platform_machine == "aarch64" and platform_release == "6.8.0"

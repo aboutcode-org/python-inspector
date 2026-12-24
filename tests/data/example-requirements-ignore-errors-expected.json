@@ -353,12 +353,12 @@
       "type": "pypi",
       "namespace": null,
       "name": "pygments",
-      "version": "2.21.0",
+      "version": "2.21.1",
       "qualifiers": {},
       "subpath": null,
       "primary_language": "Python",
       "description": "Pygments\n~~~~~~~~\n\nPygments is a syntax highlighting package written in Python.\n\nIt is a generic syntax highlighter suitable for use in code hosting, forums,\nwikis or other applications that need to prettify source code.  Highlights\nare:\n\n* a wide range of over 500 languages and other text formats is supported\n* special attention is paid to details, increasing quality by a fair amount\n* support for new languages and formats are added easily\n* a number of output formats, presently HTML, LaTeX, RTF, SVG, all image\n  formats that PIL supports and ANSI sequences\n* it is usable as a command-line tool and as a library\n\nCopyright 2006-present by the Pygments team, see ``AUTHORS``.\nLicensed under the BSD, see ``LICENSE`` for details.",
-      "release_date": "2026-08-17T08:02:44",
+      "release_date": "2026-12-22T15:21:59",
       "parties": [
         {
           "type": "person",
@@ -397,11 +397,11 @@
         "Topic :: Utilities"
       ],
       "homepage_url": null,
-      "download_url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
-      "size": 1250147,
+      "download_url": "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl",
+      "size": 1256096,
       "sha1": null,
-      "md5": "eaaa46b6eef9ba4d6abd73d4f45be371",
-      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "md5": "95deeb3223e096deffa3510ea5c00dfa",
+      "sha256": "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6",
       "sha512": null,
       "bug_tracking_url": "https://github.com/pygments/pygments/issues",
       "code_view_url": "https://github.com/pygments/pygments",
@@ -416,9 +416,9 @@
       "dependencies": [],
       "repository_homepage_url": null,
       "repository_download_url": null,
-      "api_data_url": "https://pypi.org/pypi/pygments/2.21.0/json",
+      "api_data_url": "https://pypi.org/pypi/pygments/2.21.1/json",
       "datasource_id": null,
-      "purl": "pkg:pypi/pygments@2.21.0"
+      "purl": "pkg:pypi/pygments@2.21.1"
     },
     {
       "type": "pypi",
@@ -633,7 +633,7 @@
       "dependencies": []
     },
     {
-      "package": "pkg:pypi/pygments@2.21.0",
+      "package": "pkg:pypi/pygments@2.21.1",
       "dependencies": []
     },
     {
@@ -643,7 +643,7 @@
         "pkg:pypi/iniconfig@2.3.1",
         "pkg:pypi/packaging@26.4",
         "pkg:pypi/pluggy@1.7.0",
-        "pkg:pypi/pygments@2.21.0",
+        "pkg:pypi/pygments@2.21.1",
         "pkg:pypi/tomli@2.5.0"
       ]
     },

@@ -1,6 +1,24 @@
 Changelog
 =========
 
+v0.15.7
+-----------
+- Evaluate every PEP 508 environment marker against the requested
+  ``--python-version`` and ``--operating-system``. Marker evaluation
+  previously overrode only ``python_version``, ``platform_system``, and
+  ``sys_platform``, so omitted fields such as ``python_full_version``
+  came from the interpreter running python-inspector. A requirement such
+  as ``pydantic==2.11.7 ; python_full_version < '3.11'`` was dropped when
+  the tool ran on Python 3.11 even if ``--python-version 310`` was set.
+  ``macos`` now maps to ``sys_platform`` ``darwin`` and ``windows`` maps
+  to ``win32``. ``platform_machine``, ``platform_release``, and
+  ``platform_version`` default to the Linux fallbacks ``x86_64``,
+  ``5.4.0``, and ``#1 SMP``. They can also be set with the optional
+  ``--platform-machine``, ``--platform-release``, and
+  ``--platform-version`` options. ``extra`` is set to an empty string
+  when no extra is selected.
+  https://github.com/aboutcode-org/python-inspector/issues/239
+
 v0.15.6
 -----------
 - Stop a shared download cache from mixing wheels that share a filename.

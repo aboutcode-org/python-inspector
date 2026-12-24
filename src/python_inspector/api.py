@@ -84,6 +84,9 @@ def resolve_dependencies(
     specifiers=tuple(),
     python_version=None,
     operating_system=None,
+    platform_machine=None,
+    platform_release=None,
+    platform_version=None,
     index_urls: tuple[str, ...] = pyinspector_settings.INDEX_URL,
     pdt_output=None,
     netrc_file=None,
@@ -104,7 +107,10 @@ def resolve_dependencies(
 
     Resolve the dependencies for the requested ``python_version`` PYVER and
     ``operating_system`` OS combination defaulting Python version 3.8 and
-    linux OS.
+    linux OS. PEP 508 environment markers are evaluated against that
+    requested Python version and OS. Optional ``platform_machine``,
+    ``platform_release``, and ``platform_version`` override the Linux
+    defaults used for those markers.
 
     Download from the provided PyPI simple index_urls INDEX(s) URLs defaulting
     to PyPI.org or a configured setting.
@@ -266,7 +272,11 @@ def resolve_dependencies(
 
     # create a resolution environments
     environment = utils_pypi.Environment.from_pyver_and_os(
-        python_version=python_version, operating_system=operating_system
+        python_version=python_version,
+        operating_system=operating_system,
+        platform_machine=platform_machine,
+        platform_release=platform_release,
+        platform_version=platform_version,
     )
 
     if verbose:

@@ -1447,8 +1447,36 @@ class Environment:
         repr=False,
     )
 
+    platform_machine = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_machine marker value."),
+        repr=False,
+    )
+
+    platform_release = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_release marker value."),
+        repr=False,
+    )
+
+    platform_version = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_version marker value."),
+        repr=False,
+    )
+
     @classmethod
-    def from_pyver_and_os(cls, python_version, operating_system):
+    def from_pyver_and_os(
+        cls,
+        python_version,
+        operating_system,
+        platform_machine=None,
+        platform_release=None,
+        platform_version=None,
+    ):
         if "." in python_version:
             python_version = "".join(python_version.split("."))
 
@@ -1458,6 +1486,9 @@ class Environment:
             abis=ABIS_BY_PYTHON_VERSION[python_version],
             platforms=PLATFORMS_BY_OS[operating_system],
             operating_system=operating_system,
+            platform_machine=platform_machine,
+            platform_release=platform_release,
+            platform_version=platform_version,
         )
 
     def get_pip_cli_options(self):
