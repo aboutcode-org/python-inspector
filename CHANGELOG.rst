@@ -3,6 +3,9 @@ Changelog
 
 v0.15.7
 -----------
+- Read local wheel and sdist paths on Windows. Cache fetches treated only
+  POSIX paths starting with ``/`` as local files, so a Windows drive path
+  raised ``Unsupported URL scheme``.
 - Evaluate every PEP 508 environment marker against the requested
   ``--python-version`` and ``--operating-system``. Marker evaluation
   previously overrode only ``python_version``, ``platform_system``, and

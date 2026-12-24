@@ -28,6 +28,7 @@ from urllib.parse import quote_plus
 from urllib.parse import unquote
 from urllib.parse import urlparse
 from urllib.parse import urlunparse
+from urllib.request import url2pathname
 
 import aiofiles
 import aiohttp
@@ -1841,13 +1842,56 @@ async def get_file_content(
         )
         return content
 
-    elif path_or_url.startswith("file://") or (
-        path_or_url.startswith("/") and os.path.exists(path_or_url)
-    ):
+    elif is_local_path_or_file_url(path_or_url):
         return await get_local_file_content(path=path_or_url, as_text=as_text)
 
     else:
         raise Exception(f"Unsupported URL scheme: {path_or_url}")
+
+
+def is_local_path_or_file_url(path_or_url):
+    """
+    Return True when ``path_or_url`` is a ``file://`` URL or a local filesystem
+    path. Windows drive paths are treated as local paths.
+    """
+    if not path_or_url:
+        return False
+    if path_or_url.startswith("file:"):
+        return True
+    if urlparse(path_or_url).scheme in ("http", "https"):
+        return False
+    return (
+        os.path.isabs(path_or_url)
+        or is_windows_absolute_path(path_or_url)
+        or os.path.exists(path_or_url)
+    )
+
+
+def is_windows_absolute_path(path_or_url):
+    """
+    Return True for a Windows drive path or UNC path.
+    """
+    if path_or_url.startswith("\\\\"):
+        return True
+    return (
+        len(path_or_url) >= 3
+        and path_or_url[0].isalpha()
+        and path_or_url[1] == ":"
+        and path_or_url[2] in "\\/"
+    )
+
+
+def filesystem_path_from_path_or_file_url(path_or_url):
+    """
+    Return a filesystem path for ``path_or_url``.
+
+    ``file://`` URLs are converted with ``url2pathname`` so a Windows file URL
+    becomes a drive path that can be opened.
+    """
+    if path_or_url.startswith("file:"):
+        parsed = urlparse(path_or_url)
+        return url2pathname(unquote(parsed.path))
+    return path_or_url
 
 
 async def get_local_file_content(path: str, as_text=True) -> str:
@@ -1855,8 +1899,7 @@ async def get_local_file_content(path: str, as_text=True) -> str:
     Return the content at `url` as text. Return the content as bytes is
     `as_text` is False.
     """
-    if path.startswith("file://"):
-        path = path[7:]
+    path = filesystem_path_from_path_or_file_url(path)
 
     mode = "r" if as_text else "rb"
     async with aiofiles.open(path, mode=mode) as fo:
