@@ -1,0 +1,1 @@
+zipp==3.8.0 ; platform_machine == "ppc64le" and platform_release == "4.18.0" and platform_version == "#1 SMP custom"

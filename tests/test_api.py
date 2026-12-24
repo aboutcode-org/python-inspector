@@ -10,6 +10,7 @@
 #
 
 import os
+from unittest.mock import patch
 
 import pytest
 from commoncode.testcase import FileDrivenTesting
@@ -213,3 +214,68 @@ def test_get_index_urls():
         },
     )
     assert index_urls == ("https://private.example/simple", "https://extra.example/simple")
+
+
+HOST_PYTHON_311_MARKER_ENVIRONMENT = {
+    "implementation_name": "cpython",
+    "implementation_version": "3.11.0",
+    "os_name": "posix",
+    "platform_machine": "x86_64",
+    "platform_release": "6.8.0",
+    "platform_system": "Linux",
+    "platform_version": "#1",
+    "python_full_version": "3.11.0",
+    "platform_python_implementation": "CPython",
+    "python_version": "3.11",
+    "sys_platform": "linux",
+}
+
+
+def _package_names(results):
+    return sorted(package["name"] for package in results.packages)
+
+
+@pytest.mark.online
+@patch(
+    "packvers.markers.default_environment",
+    return_value=HOST_PYTHON_311_MARKER_ENVIRONMENT,
+)
+def test_api_resolves_requirements_file_with_python_full_version_marker(
+    mock_default_environment,
+):
+    requirement_file = test_env.get_test_loc("python-full-version-marker-requirements.txt")
+    results = resolver_api(
+        python_version="310",
+        operating_system="linux",
+        requirement_files=[requirement_file],
+        pdt_output=True,
+    )
+
+    parsed_dependency = results.files[0]["package_data"][0]["dependencies"][0]
+    assert parsed_dependency["extracted_requirement"] == (
+        'pydantic==2.11.7; python_full_version < "3.11"'
+    )
+    assert "pydantic" in _package_names(results)
+    assert [node["key"] for node in results.resolution] == ["pydantic"]
+
+
+@pytest.mark.online
+@patch(
+    "packvers.markers.default_environment",
+    return_value=HOST_PYTHON_311_MARKER_ENVIRONMENT,
+)
+def test_api_skips_requirements_file_marker_that_does_not_match_target_python(
+    mock_default_environment,
+):
+    requirement_file = test_env.get_test_loc("python-full-version-marker-requirements.txt")
+    results = resolver_api(
+        python_version="311",
+        operating_system="linux",
+        requirement_files=[requirement_file],
+        pdt_output=True,
+    )
+
+    parsed_dependency = results.files[0]["package_data"][0]["dependencies"][0]
+    assert "python_full_version" in parsed_dependency["extracted_requirement"]
+    assert results.packages == []
+    assert results.resolution == []
