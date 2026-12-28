@@ -212,6 +212,15 @@ def print_version(ctx, param, value):
     "distribution is available then binary distributions are used",
 )
 @click.option(
+    "--pre",
+    "--allow-prereleases",
+    "allow_prereleases",
+    is_flag=True,
+    help="Allow pre-release versions when resolving dependencies. "
+    "By default, pre-releases are used only when a requirement names a "
+    "pre-release or no stable version matches.",
+)
+@click.option(
     "--verbose",
     is_flag=True,
     help="Enable verbose debug output.",
@@ -256,6 +265,7 @@ def resolve_dependencies(
     use_pypi_json_api=False,
     analyze_setup_py_insecurely=False,
     prefer_source=False,
+    allow_prereleases=False,
     verbose=TRACE,
     generic_paths=False,
     ignore_errors=False,
@@ -332,6 +342,7 @@ def resolve_dependencies(
             analyze_setup_py_insecurely=analyze_setup_py_insecurely,
             printer=click.secho,
             prefer_source=prefer_source,
+            allow_prereleases=allow_prereleases,
             ignore_errors=ignore_errors,
             generic_paths=generic_paths,
         )

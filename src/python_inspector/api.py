@@ -96,6 +96,7 @@ def resolve_dependencies(
     verbose=False,
     analyze_setup_py_insecurely=False,
     prefer_source=False,
+    allow_prereleases=False,
     printer=print,
     generic_paths=False,
     ignore_errors=False,
@@ -110,7 +111,8 @@ def resolve_dependencies(
     linux OS. PEP 508 environment markers are evaluated against that
     requested Python version and OS. Optional ``platform_machine``,
     ``platform_release``, and ``platform_version`` override the Linux
-    defaults used for those markers.
+    defaults used for those markers. ``allow_prereleases`` keeps pre-release
+    versions eligible even when a stable version also matches.
 
     Download from the provided PyPI simple index_urls INDEX(s) URLs defaulting
     to PyPI.org or a configured setting.
@@ -323,6 +325,7 @@ def resolve_dependencies(
         pdt_output=pdt_output,
         analyze_setup_py_insecurely=analyze_setup_py_insecurely,
         ignore_errors=ignore_errors,
+        allow_prereleases=allow_prereleases,
         verbose=verbose,
         printer=printer,
     )
@@ -393,6 +396,7 @@ def resolve(
     pdt_output: bool = False,
     analyze_setup_py_insecurely: bool = False,
     ignore_errors: bool = False,
+    allow_prereleases: bool = False,
     verbose: bool = False,
     printer=print,
 ):
@@ -421,6 +425,7 @@ def resolve(
         pdt_output=pdt_output,
         analyze_setup_py_insecurely=analyze_setup_py_insecurely,
         ignore_errors=ignore_errors,
+        allow_prereleases=allow_prereleases,
         verbose=verbose,
         printer=printer,
     )
@@ -437,6 +442,7 @@ def get_resolved_dependencies(
     pdt_output: bool = False,
     analyze_setup_py_insecurely: bool = False,
     ignore_errors: bool = False,
+    allow_prereleases: bool = False,
     verbose: bool = False,
     printer=print,
 ) -> Tuple[List[Dict], List[str]]:
@@ -453,6 +459,7 @@ def get_resolved_dependencies(
         repos=repos,
         analyze_setup_py_insecurely=analyze_setup_py_insecurely,
         ignore_errors=ignore_errors,
+        allow_prereleases=allow_prereleases,
     )
 
     # gather version data for all requirements concurrently in advance.
