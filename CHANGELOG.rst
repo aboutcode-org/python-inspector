@@ -3,6 +3,11 @@ Changelog
 
 v0.15.7
 -----------
+- Avoid Windows ``PermissionError`` (WinError 32) when pytest-xdist workers
+  share the download cache. An invalid cache entry was deleted without the
+  cache lock, while another worker still had the same file open. Cache
+  checks and writes now take the lock, replace files atomically, and retry
+  sharing violations.
 - Read local wheel and sdist paths on Windows. Cache fetches treated only
   POSIX paths starting with ``/`` as local files, so a Windows drive path
   raised ``Unsupported URL scheme``.

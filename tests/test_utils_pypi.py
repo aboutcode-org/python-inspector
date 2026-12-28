@@ -11,10 +11,12 @@
 
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import quote_plus
 
 import pytest
 
 from python_inspector import utils_pypi
+from python_inspector.utils_pypi import Cache
 from python_inspector.utils_pypi import Distribution
 from python_inspector.utils_pypi import PypiPackage
 from python_inspector.utils_pypi import Sdist
@@ -328,3 +330,21 @@ async def test_get_file_content_reads_local_file_url(tmp_path):
     )
 
     assert content == b"file-url-bytes"
+
+
+@pytest.mark.asyncio
+async def test_cache_replaces_invalid_entry_instead_of_unlinking_unlocked(tmp_path):
+    cache = Cache(directory=str(tmp_path))
+    source = tmp_path / "payload.txt"
+    source.write_text("fresh", encoding="utf-8")
+    cached = tmp_path / cache.sha256_hash(quote_plus(str(source).strip("/")))
+    cached.write_bytes(b"")
+
+    content, path = await cache.get(
+        credentials=None,
+        path_or_url=str(source),
+        as_text=True,
+    )
+
+    assert content == "fresh"
+    assert Path(path).read_text(encoding="utf-8") == "fresh"
