@@ -279,6 +279,107 @@ def test_cli_with_environment_marker_and_complex_ranges():
 
 
 @pytest.mark.online
+def test_cli_with_torch_marker_on_windows_python_310():
+    requirements_file = test_env.get_test_loc("torch-marker-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "torch-marker-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "windows",
+        "--python-version",
+        "310",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_pydantic_marker_on_windows_python_310():
+    requirements_file = test_env.get_test_loc("pydantic-marker-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "pydantic-marker-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "windows",
+        "--python-version",
+        "310",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_pinned_prerelease_and_range_requirement():
+    requirements_file = test_env.get_test_loc("prerelease-pin-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-pin-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_prefers_stable_version_without_allow_prereleases():
+    requirements_file = test_env.get_test_loc("prerelease-range-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-range-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_allow_prereleases():
+    requirements_file = test_env.get_test_loc("prerelease-range-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-range-requirements-allow-prereleases-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+        "--allow-prereleases",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
 def test_cli_with_azure_devops_with_python_310():
     requirements_file = test_env.get_test_loc("azure-devops.req.txt")
     expected_file = test_env.get_test_loc("azure-devops.req-310-expected.json", must_exist=False)
@@ -558,6 +659,23 @@ def test_passing_of_json_pdt_and_json_flags():
     result_file = test_env.get_temp_file("json")
     options = ["--specifier", "foo", "--json", result_file, "--json-pdt", result_file]
     run_cli(options=options, expected_rc=1)
+
+
+def test_help_documents_pep508_marker_environment():
+    rc, stdout, stderr = run_cli(options=["--help"], get_env=False)
+    assert rc == 0
+    help_text = " ".join((stdout + stderr).split())
+    assert "PEP 508 marker" in help_text
+    assert "python_full_version" in help_text
+    assert "darwin" in help_text
+    assert "win32" in help_text
+    assert "--platform-machine" in help_text
+    assert "--platform-release" in help_text
+    assert "--platform-version" in help_text
+    assert "Linux fallback" in help_text
+    assert "x86_64" in help_text
+    assert "--allow-prereleases" in help_text
+    assert "--pre" in help_text
 
 
 def test_version_option():

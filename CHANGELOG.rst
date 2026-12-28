@@ -1,6 +1,40 @@
 Changelog
 =========
 
+v0.15.7
+-----------
+- Resolve explicitly pinned pre-release versions together with ordinary
+  range requirements. Candidate selection already accepted a pin such as
+  ``genai-endpoints==0.2.2rc20251105201257``, but the later satisfaction
+  check rejected that pre-release against ``<0.3.0,>=0.2.1`` and raised
+  ``InconsistentCandidate``. Pre-release versions can also be kept eligible
+  when a stable version matches by passing ``--pre`` or
+  ``--allow-prereleases``.
+  https://github.com/aboutcode-org/python-inspector/issues/257
+- Avoid Windows ``PermissionError`` (WinError 32) when pytest-xdist workers
+  share the download cache. An invalid cache entry was deleted without the
+  cache lock, while another worker still had the same file open. Cache
+  checks and writes now take the lock, replace files atomically, and retry
+  sharing violations.
+- Read local wheel and sdist paths on Windows. Cache fetches treated only
+  POSIX paths starting with ``/`` as local files, so a Windows drive path
+  raised ``Unsupported URL scheme``.
+- Evaluate every PEP 508 environment marker against the requested
+  ``--python-version`` and ``--operating-system``. Marker evaluation
+  previously overrode only ``python_version``, ``platform_system``, and
+  ``sys_platform``, so omitted fields such as ``python_full_version``
+  came from the interpreter running python-inspector. A requirement such
+  as ``pydantic==2.11.7 ; python_full_version < '3.11'`` was dropped when
+  the tool ran on Python 3.11 even if ``--python-version 310`` was set.
+  ``macos`` now maps to ``sys_platform`` ``darwin`` and ``windows`` maps
+  to ``win32``. ``platform_machine``, ``platform_release``, and
+  ``platform_version`` default to the Linux fallbacks ``x86_64``,
+  ``5.4.0``, and ``#1 SMP``. They can also be set with the optional
+  ``--platform-machine``, ``--platform-release``, and
+  ``--platform-version`` options. ``extra`` is set to an empty string
+  when no extra is selected.
+  https://github.com/aboutcode-org/python-inspector/issues/239
+
 v0.15.6
 -----------
 - Stop a shared download cache from mixing wheels that share a filename.

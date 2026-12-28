@@ -86,8 +86,13 @@ def print_version(ctx, param, value):
     metavar="PYVER",
     show_default=True,
     required=True,
-    help="Python version to use for dependency resolution. One of "
-    + ", ".join(utils_pypi.PYTHON_DOT_VERSIONS_BY_VER.values()),
+    help="Python version to use for dependency resolution and PEP 508 marker "
+    "evaluation. One of "
+    + ", ".join(utils_pypi.PYTHON_DOT_VERSIONS_BY_VER.values())
+    + ". Sets python_version, and sets python_full_version and "
+    "implementation_version with micro version 0. PEP 508 markers that "
+    "cannot be determined from --python-version and --operating-system use "
+    "Linux defaults unless overridden.",
 )
 @click.option(
     "-o",
@@ -97,7 +102,41 @@ def print_version(ctx, param, value):
     metavar="OS",
     show_default=True,
     required=True,
-    help="OS to use for dependency resolution. One of " + ", ".join(utils_pypi.PLATFORMS_BY_OS),
+    help="OS to use for dependency resolution and PEP 508 marker evaluation. "
+    "One of "
+    + ", ".join(utils_pypi.PLATFORMS_BY_OS)
+    + ". Maps linux to sys_platform linux, macos to darwin, and windows to "
+    "win32. Also sets os_name and platform_system from that target OS.",
+)
+@click.option(
+    "--platform-machine",
+    "platform_machine",
+    type=str,
+    metavar="MACHINE",
+    required=False,
+    default=None,
+    help="Optional PEP 508 platform_machine value used for marker evaluation. "
+    "Defaults to the Linux fallback x86_64.",
+)
+@click.option(
+    "--platform-release",
+    "platform_release",
+    type=str,
+    metavar="RELEASE",
+    required=False,
+    default=None,
+    help="Optional PEP 508 platform_release value used for marker evaluation. "
+    "Defaults to the Linux fallback 5.4.0.",
+)
+@click.option(
+    "--platform-version",
+    "platform_version",
+    type=str,
+    metavar="VERSION",
+    required=False,
+    default=None,
+    help="Optional PEP 508 platform_version value used for marker evaluation. "
+    'Defaults to the Linux fallback "#1 SMP".',
 )
 @click.option(
     "--index-url",
@@ -173,6 +212,15 @@ def print_version(ctx, param, value):
     "distribution is available then binary distributions are used",
 )
 @click.option(
+    "--pre",
+    "--allow-prereleases",
+    "allow_prereleases",
+    is_flag=True,
+    help="Allow pre-release versions when resolving dependencies. "
+    "By default, pre-releases are used only when a requirement names a "
+    "pre-release or no stable version matches.",
+)
+@click.option(
     "--verbose",
     is_flag=True,
     help="Enable verbose debug output.",
@@ -205,6 +253,9 @@ def resolve_dependencies(
     specifiers,
     python_version,
     operating_system,
+    platform_machine,
+    platform_release,
+    platform_version,
     index_urls,
     json_output,
     pdt_output,
@@ -214,6 +265,7 @@ def resolve_dependencies(
     use_pypi_json_api=False,
     analyze_setup_py_insecurely=False,
     prefer_source=False,
+    allow_prereleases=False,
     verbose=TRACE,
     generic_paths=False,
     ignore_errors=False,
@@ -225,7 +277,8 @@ def resolve_dependencies(
     JSON to FILE.
 
     Resolve the dependencies for the requested ``--python-version`` PYVER and
-    ``--operating_system`` OS combination.
+    ``--operating_system`` OS combination. PEP 508 environment markers are
+    evaluated against that requested Python version and OS.
 
     Download from the provided PyPI simple --index-url INDEX(s) URLs defaulting
     to PyPI.org.
@@ -276,6 +329,9 @@ def resolve_dependencies(
             specifiers=specifiers,
             python_version=python_version,
             operating_system=operating_system,
+            platform_machine=platform_machine,
+            platform_release=platform_release,
+            platform_version=platform_version,
             index_urls=index_urls,
             pdt_output=pdt_output,
             netrc_file=netrc_file,
@@ -286,6 +342,7 @@ def resolve_dependencies(
             analyze_setup_py_insecurely=analyze_setup_py_insecurely,
             printer=click.secho,
             prefer_source=prefer_source,
+            allow_prereleases=allow_prereleases,
             ignore_errors=ignore_errors,
             generic_paths=generic_paths,
         )

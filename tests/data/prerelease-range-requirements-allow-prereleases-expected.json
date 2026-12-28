@@ -1,0 +1,157 @@
+{
+  "headers": {
+    "tool_name": "python-inspector",
+    "tool_homepageurl": "https://github.com/aboutcode-org/python-inspector",
+    "options": [
+      "--allow-prereleases",
+      "--index-url https://pypi.org/simple",
+      "--json <file>",
+      "--operating-system linux",
+      "--python-version 312",
+      "--requirement tests/data/prerelease-range-requirements.txt"
+    ],
+    "notice": "Dependency tree generated with python-inspector.\npython-inspector is a free software tool from nexB Inc. and others.\nVisit https://github.com/aboutcode-org/python-inspector/ for support and download.",
+    "warnings": [],
+    "errors": []
+  },
+  "files": [
+    {
+      "type": "file",
+      "path": "tests/data/prerelease-range-requirements.txt",
+      "package_data": [
+        {
+          "type": "pypi",
+          "namespace": null,
+          "name": null,
+          "version": null,
+          "qualifiers": {},
+          "subpath": null,
+          "primary_language": "Python",
+          "description": null,
+          "release_date": null,
+          "parties": [],
+          "keywords": [],
+          "homepage_url": null,
+          "download_url": null,
+          "size": null,
+          "sha1": null,
+          "md5": null,
+          "sha256": null,
+          "sha512": null,
+          "bug_tracking_url": null,
+          "code_view_url": null,
+          "vcs_url": null,
+          "copyright": null,
+          "license_expression": null,
+          "declared_license": null,
+          "notice_text": null,
+          "source_packages": [],
+          "file_references": [],
+          "extra_data": {},
+          "dependencies": [
+            {
+              "purl": "pkg:pypi/redis",
+              "extracted_requirement": "redis>=8.2.1,<8.4.0",
+              "scope": "install",
+              "is_runtime": true,
+              "is_optional": false,
+              "is_resolved": false,
+              "resolved_package": {},
+              "extra_data": {
+                "is_editable": false,
+                "link": null,
+                "hash_options": [],
+                "is_constraint": false,
+                "is_archive": null,
+                "is_wheel": false,
+                "is_url": null,
+                "is_vcs_url": null,
+                "is_name_at_url": false,
+                "is_local_path": null
+              }
+            }
+          ],
+          "repository_homepage_url": null,
+          "repository_download_url": null,
+          "api_data_url": null,
+          "datasource_id": "pip_requirements",
+          "purl": null
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "type": "pypi",
+      "namespace": null,
+      "name": "redis",
+      "version": "8.3.0b1",
+      "qualifiers": {},
+      "subpath": null,
+      "primary_language": "Python",
+      "description": "Python client for Redis database and key-value store\n# redis-py\n\nThe Python interface to the Redis key-value store.\n\n[![CI](https://github.com/redis/redis-py/actions/workflows/integration.yaml/badge.svg?branch=master)](https://github.com/redis/redis-py/actions/workflows/integration.yaml)\n[![docs](https://readthedocs.org/projects/redis/badge/?version=stable&style=flat)](https://redis.readthedocs.io/en/stable/)\n[![MIT licensed](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redis/redis-py/blob/master/LICENSE)\n[![pypi](https://badge.fury.io/py/redis.svg)](https://pypi.org/project/redis/)\n[![pre-release](https://img.shields.io/github/v/release/redis/redis-py?include_prereleases&label=latest-prerelease)](https://github.com/redis/redis-py/releases)\n[![codecov](https://codecov.io/gh/redis/redis-py/branch/master/graph/badge.svg?token=yenl5fzxxr)](https://codecov.io/gh/redis/redis-py)\n[![Protected by Tracebit Community Edition](https://raw.githubusercontent.com/redis/redis-py/refs/heads/master/.github/assets/tracebit-badge-compact.svg)](https://community.tracebit.com/supplychainattacks)\n\n[Installation](#installation) |  [Usage](#usage) | [Advanced Topics](#advanced-topics) | [Contributing](https://github.com/redis/redis-py/blob/master/CONTRIBUTING.md)\n\n---------------------------------------------\n\n## How do I Redis?\n\n[Learn for free at Redis University](https://redis.io/learn/university)\n\n[Try the Redis Cloud](https://redis.io/try-free/)\n\n[Dive in developer tutorials](https://redis.io/learn)\n\n[Join the Redis community](https://redis.io/community/)\n\n[Work at Redis](https://redis.io/careers/)\n\n## Installation\n\nStart a redis via docker (for Redis versions >= 8.0):\n\n``` bash\ndocker run -p 6379:6379 -it redis:latest\n```\n\nStart a redis via docker (for Redis versions < 8.0):\n\n``` bash\ndocker run -p 6379:6379 -it redis/redis-stack:latest\n```\nTo install redis-py, simply:\n\n``` bash\n$ pip install redis\n```\n\nFor faster performance, install redis with hiredis support, this provides a compiled response parser, and *for most cases* requires zero code changes.\nBy default, if hiredis >= 1.0 is available, redis-py will attempt to use it for response parsing.\n\n``` bash\n$ pip install \"redis[hiredis]\"\n```\n\nLooking for a high-level library to handle object mapping? See [redis-om-python](https://github.com/redis/redis-om-python)!\n\n## Supported Redis Versions\n\nThe most recent version of this library supports Redis 7.2 and every later\nrelease, up to the latest stable Redis version. CI tests each of these Redis\nrelease lines.\n\nThe table below highlights version compatibility of the most-recent library versions and redis versions.\n\n| Library version | Supported redis versions |\n|-----------------|-------------------|\n| 3.5.3 | <= 6.2 Family of releases |\n| >= 4.5.0 | Version 5.0 to 7.0 |\n| >= 5.0.0 | Version 5.0 to 7.4 |\n| >= 6.0.0 | Version 7.2 to current |\n\n### Supported Python Versions\n\nredis-py supports every CPython version that has not reached\n[end of life](https://devguide.python.org/versions/), and PyPy.\n`requires-python` in `pyproject.toml` states the minimum Python version for each\nrelease. If you are on an older Python version, use the last redis-py release\nthat supports it:\n\n| Python version | Last supporting redis-py releases |\n|----------------|-----------------------------------|\n| 3.7 | 5.0.x |\n| 3.8 | 6.1.x |\n| 3.9 | 7.0.x |\n| 3.10 | 8.1.x |\n\n\n## Usage\n\n### Basic Example\n\n``` python\n>>> import redis\n>>> r = redis.Redis(host='localhost', port=6379, db=0)\n>>> r.set('foo', 'bar')\nTrue\n>>> r.get('foo')\nb'bar'\n```\n\nThe above code connects to localhost on port 6379, sets a value in Redis, and retrieves it. All responses are returned as bytes in Python, to receive decoded strings, set *decode_responses=True*.  For this, and more connection options, see [these examples](https://redis.readthedocs.io/en/stable/examples.html).\n\n\n#### RESP3 Support\nredis-py supports RESP3 starting with version 5.0. Starting with redis-py 8.0,\nclients use RESP3 on the wire by default while preserving legacy\nRESP2-compatible Python response shapes for existing applications.\n\nWhen *protocol* is left unset, a server or proxy that rejects `HELLO` with\nan unknown-command or `NOPROTO` error triggers a fallback to RESP2 and a warning.\nAuthentication and other server errors still propagate. Automatic fallback is\ndisabled when *protocol=3* is explicit, client-side caching is configured, or\nmaintenance notifications are explicitly enabled.\n\nAutomatic fallback adapts core command response callbacks only. Module commands\n(JSON, Search, TimeSeries, Bloom, and vector sets) still select their response\nparsers from the configured protocol and can return incorrect results after a\nfallback, including empty results from `FT.SEARCH`. When using these commands\nwith a server or proxy that does not support `HELLO`, set *protocol=2* explicitly\nwhen creating the client.\n\nSet *protocol=3* explicitly when your application should receive\nRESP3-specific response shapes or when you want the wire protocol choice to be\nvisible in code. To force RESP2 on the wire, set *protocol=2*. To opt in to\nprotocol-independent response shapes, set *legacy_responses=False*.\n\nFor new projects, we recommend opting out of legacy response compatibility by\nsetting *legacy_responses=False*. This makes redis-py return unified Python\nresponse shapes for affected commands whether the connection uses RESP2 or\nRESP3. Existing applications can keep the default legacy-compatible behavior\nwhile they migrate response handling at their own pace.\n\n``` python\n>>> import redis\n>>> r = redis.Redis(host='localhost', port=6379, db=0, legacy_responses=False)\n```\n\nSee the [unified responses migration guide](https://redis.readthedocs.io/en/stable/unified_responses.html)\nfor activation instructions and command-by-command response differences. For\nRESP3-specific behavior, see the [RESP3 features guide](https://redis.readthedocs.io/en/stable/resp3_features.html).\n\n### Connection Pools\n\nBy default, redis-py uses a connection pool to manage connections. Each instance of a Redis class receives its own connection pool. You can however define your own [redis.ConnectionPool](https://redis.readthedocs.io/en/stable/connections.html#connection-pools).\n\n``` python\n>>> pool = redis.ConnectionPool(host='localhost', port=6379, db=0)\n>>> r = redis.Redis(connection_pool=pool)\n```\n\nAlternatively, you might want to look at [Async connections](https://redis.readthedocs.io/en/stable/examples/asyncio_examples.html), or [Cluster connections](https://redis.readthedocs.io/en/stable/connections.html#cluster-client), or even [Async Cluster connections](https://redis.readthedocs.io/en/stable/connections.html#async-cluster-client).\n\n### Cluster and Sentinel\n\nConnect to a Redis Cluster through any of its nodes. The client discovers the\nrest of the cluster and routes each command to the right node.\n\n``` python\n>>> from redis import RedisCluster\n>>> rc = RedisCluster(host='localhost', port=6379)\n>>> rc.set('foo', 'bar')\nTrue\n```\n\nConnect to a primary that Redis Sentinel monitors by naming the service and\nlisting the sentinels.\n\n``` python\n>>> from redis import Sentinel\n>>> sentinel = Sentinel([('localhost', 26379)], socket_timeout=0.1)\n>>> primary = sentinel.master_for('mymaster', socket_timeout=0.1)\n>>> primary.set('foo', 'bar')\nTrue\n```\n\n### Redis Commands\n\nThere is built-in support for all of the [out-of-the-box Redis commands](https://redis.io/commands). They are exposed using the raw Redis command names (`HSET`, `HGETALL`, etc.) except where a word (i.e. del) is reserved by the language. The complete set of commands can be found [here](https://github.com/redis/redis-py/tree/master/redis/commands), or [the documentation](https://redis.readthedocs.io/en/stable/commands.html).\n\n## Advanced Topics\n\nThe [official Redis command documentation](https://redis.io/commands)\ndoes a great job of explaining each command in detail. redis-py attempts\nto adhere to the official command syntax. There are a few exceptions:\n\n-   **MULTI/EXEC**: These are implemented as part of the Pipeline class.\n    The pipeline is wrapped with the MULTI and EXEC statements by\n    default when it is executed, which can be disabled by specifying\n    transaction=False. See more about Pipelines below.\n\n-   **SUBSCRIBE/LISTEN**: Similar to pipelines, PubSub is implemented as\n    a separate class as it places the underlying connection in a state\n    where it can\\'t execute non-pubsub commands. Calling the pubsub\n    method from the Redis client will return a PubSub instance where you\n    can subscribe to channels and listen for messages. You can only call\n    PUBLISH from the Redis client (see [this comment on issue\n    #151](https://github.com/redis/redis-py/issues/151#issuecomment-1545015)\n    for details).\n\nFor more details, please see the documentation on [advanced topics page](https://redis.readthedocs.io/en/stable/advanced_features.html).\n\n### Pipelines\n\nThe following is a basic example of a [Redis pipeline](https://redis.io/docs/manual/pipelining/), a method to optimize round-trip calls, by batching Redis commands, and receiving their results as a list.\n\n\n``` python\n>>> pipe = r.pipeline()\n>>> pipe.set('foo', 5)\n>>> pipe.set('bar', 18.5)\n>>> pipe.set('blee', \"hello world!\")\n>>> pipe.execute()\n[True, True, True]\n```\n\n### PubSub\n\nThe following example shows how to utilize [Redis Pub/Sub](https://redis.io/docs/manual/pubsub/) to subscribe to specific channels.\n\n``` python\n>>> r = redis.Redis(...)\n>>> p = r.pubsub()\n>>> p.subscribe('my-first-channel', 'my-second-channel', ...)\n>>> p.get_message()\n{'pattern': None, 'type': 'subscribe', 'channel': b'my-second-channel', 'data': 1}\n```\n\n### Redis\u2019 search and query capabilities default dialect\n\nRelease 6.0.0 introduces a client-side default dialect for Redis\u2019 search and query capabilities.\nBy default, the client now overrides the server-side dialect with version 2, automatically appending *DIALECT 2* to commands like *FT.AGGREGATE* and *FT.SEARCH*.\n\n**Important**: Be aware that the query dialect may impact the results returned. If needed, you can revert to a different dialect version by configuring the client accordingly.\n\n``` python\n>>> from redis.commands.search.field import TextField\n>>> from redis.commands.search.query import Query\n>>> from redis.commands.search.index_definition import IndexDefinition\n>>> import redis\n\n>>> r = redis.Redis(host='localhost', port=6379, db=0)\n>>> r.ft().create_index(\n>>>     (TextField(\"name\"), TextField(\"lastname\")),\n>>>     definition=IndexDefinition(prefix=[\"test:\"]),\n>>> )\n\n>>> r.hset(\"test:1\", \"name\", \"James\")\n>>> r.hset(\"test:1\", \"lastname\", \"Brown\")\n\n>>> # Query with default DIALECT 2\n>>> query = \"@name: James Brown\"\n>>> q = Query(query)\n>>> res = r.ft().search(q)\n\n>>> # Query with explicit DIALECT 1\n>>> query = \"@name: James Brown\"\n>>> q = Query(query).dialect(1)\n>>> res = r.ft().search(q)\n```\n\nYou can find further details in the [query dialect documentation](https://redis.io/docs/latest/develop/interact/search-and-query/advanced-concepts/dialects/).\n\n### Multi-database client (Active-Active)\n\nThe multi-database client allows your application to connect to multiple Redis databases, which are typically replicas of each other. It is designed to work with Redis Software and Redis Cloud Active-Active setups. The client continuously monitors database health, detects failures, and automatically fails over to the next healthy database using a configurable strategy. When the original database becomes healthy again, the client can automatically switch back to it.<br>\nThis is useful when:\n\n1. You have more than one Redis deployment. This might include two independent Redis servers or two or more Redis databases replicated across multiple [active-active Redis Enterprise](https://redis.io/docs/latest/operate/rs/databases/active-active/) clusters.\n2. You want your application to connect to one deployment at a time and to fail over to the next available deployment if the first deployment becomes unavailable.\n\nFor the complete failover configuration options and examples, see the [Multi-database client docs](https://redis.readthedocs.io/en/latest/geographic_failover.html).\n\n### Bulk hash ingestion (HIMPORT)\n\nRedis 8.10 adds the `HIMPORT` command family for loading many hashes that share\nthe same set of field names: register the field names once with `himport_prepare`,\nthen create each hash by sending only its values. Keys written this way are regular\nhashes \u2014 every hash command works on them.\n\n``` python\nr.himport_prepare(\"users\", [\"name\", \"email\", \"age\"])\nr.himport_set(\"user:1\", \"users\", [\"alice\", \"alice@example.com\", \"25\"])\nr.himport_set(\"user:2\", \"users\", [\"bob\", \"bob@example.com\", \"30\"])\nr.himport_discard(\"users\")  # => 1\n```\n\nValues pair positionally with the prepared fields. Hash enumeration order\n(`HGETALL`, `HKEYS`) is not guaranteed to match the prepare order.\n\n**Fieldsets are connection state.** A prepared fieldset lives in the server-side\nsession of the physical connection that prepared it: it is invisible to other\nconnections and destroyed by a disconnect or `RESET`. redis-py handles this for you \u2014\n`himport_prepare` records the fieldset in a client-level registry, and the `PREPARE`\nis applied lazily on whatever pooled connection serves each `himport_set` (and\nre-applied automatically after a reconnect, `RESET`, or Sentinel/cluster failover).\nYou declare each fieldset once per client with `himport_prepare`; there is no\nconstructor argument for it.\n\nFor the highest ingestion throughput, send the `PREPARE` and its `SET`s in one\npipeline \u2014 a single batch always executes on one connection:\n\n``` python\nwith r.pipeline(transaction=False) as pipe:\n    pipe.himport_prepare(\"users\", [\"name\", \"email\", \"age\"])\n    for uid, row in rows:\n        pipe.himport_set(f\"user:{uid}\", \"users\", row)\n    pipe.execute()\n```\n\nThe automatic re-prepare applies to direct calls only, not to commands inside\n`pipeline`/`transaction` blocks: a batched `himport_set` relies on the single\npre-flight `PREPARE` in that batch.\n\nWith `RedisCluster`, `himport_prepare` / `himport_discard` / `himport_discard_all`\nupdate the client's shared, cluster-wide registry and return immediately \u2014 like the\nstandalone API, they perform no server I/O of their own. The server-side `PREPARE`\n(and, after a discard, `DISCARD`) is applied lazily on each node's connection the\nnext time it serves an `himport_set`, and re-applied after reconnects or failover;\n`himport_set` itself routes by the key's hash slot. A discard is therefore not\nremoved from every server session at once: each connection drops the fieldset on its\nnext `himport_set` (or on disconnect). With Sentinel, call\n`himport_prepare` on the long-lived client returned by `master_for(...)`; the fieldset\nsurvives failover automatically. HIMPORT is not supported on the multi-database\n(Active-Active) client.\n\nThe async client mirrors this exactly:\n\n``` python\nawait r.himport_prepare(\"users\", [\"name\", \"email\", \"age\"])\nawait r.himport_set(\"user:1\", \"users\", [\"alice\", \"alice@example.com\", \"25\"])\n```\n\n---------------------------------------------\n\n## Documentation\n\n-   [redis-py documentation](https://redis.readthedocs.io/en/stable/), with the API reference and examples.\n-   [Redis Python client guide](https://redis.io/docs/latest/develop/clients/redis-py/) in the Redis documentation.\n-   [Redis command reference](https://redis.io/commands).\n\n## Getting Help and Contributing\n\n-   Ask questions in [GitHub Discussions](https://github.com/redis/redis-py/discussions) or on the [Redis Discord server](https://discord.gg/redis).\n-   Report bugs and request features in [GitHub Issues](https://github.com/redis/redis-py/issues).\n-   To contribute code or docs, read [CONTRIBUTING.md](CONTRIBUTING.md).\n-   Report security vulnerabilities as described in [SECURITY.md](SECURITY.md), not in public issues.\n\n## License\n\nredis-py is licensed under the [MIT License](LICENSE).\n\n## Author\n\nredis-py is developed and maintained by [Redis Inc](https://redis.io). It can be found [here](\nhttps://github.com/redis/redis-py), or downloaded from [pypi](https://pypi.org/project/redis/).\n\nSpecial thanks to:\n\n-   Andy McCurdy (<sedrik@gmail.com>) the original author of redis-py.\n-   Ludovico Magnocavallo, author of the original Python Redis client,\n    from which some of the socket code is still used.\n-   Alexander Solovyov for ideas on the generic response callback\n    system.\n-   Paul Hubbard for initial packaging support.\n\n[![Redis](https://github.com/redis/redis-py/blob/master/docs/_static/logo-redis.svg)](https://redis.io)",
+      "release_date": "2026-12-18T10:03:04",
+      "parties": [
+        {
+          "type": "person",
+          "role": "author",
+          "name": null,
+          "email": "\"Redis Inc.\" <oss@redis.com>",
+          "url": null
+        }
+      ],
+      "keywords": [
+        "Redis",
+        "database",
+        "key-value-store",
+        "Development Status :: 5 - Production/Stable",
+        "Environment :: Console",
+        "Intended Audience :: Developers",
+        "Operating System :: OS Independent",
+        "Programming Language :: Python",
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3 :: Only",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
+        "Programming Language :: Python :: 3.15",
+        "Programming Language :: Python :: Implementation :: CPython",
+        "Programming Language :: Python :: Implementation :: PyPy"
+      ],
+      "homepage_url": null,
+      "download_url": "https://files.pythonhosted.org/packages/6a/d2/e6bae3b98ba08ecddac1b33198093bb15f7f686b40d37a2ff6a85f0760b3/redis-8.3.0b1-py3-none-any.whl",
+      "size": 783104,
+      "sha1": null,
+      "md5": "57d73d1621b45f30d75514d3cb252c88",
+      "sha256": "3fc5f605b3e880f8fed4a8a370ddd5eaa80cc4320440dbe60eea60966a2f9df7",
+      "sha512": null,
+      "bug_tracking_url": null,
+      "code_view_url": "https://github.com/redis/redis-py",
+      "vcs_url": null,
+      "copyright": null,
+      "license_expression": "MIT",
+      "declared_license": {
+        "classifiers": [
+          "License :: OSI Approved :: MIT License"
+        ]
+      },
+      "notice_text": null,
+      "source_packages": [],
+      "file_references": [],
+      "extra_data": {},
+      "dependencies": [],
+      "repository_homepage_url": null,
+      "repository_download_url": null,
+      "api_data_url": "https://pypi.org/pypi/redis/8.3.0b1/json",
+      "datasource_id": null,
+      "purl": "pkg:pypi/redis@8.3.0b1"
+    }
+  ],
+  "resolved_dependencies_graph": [
+    {
+      "package": "pkg:pypi/redis@8.3.0b1",
+      "dependencies": []
+    }
+  ]
+}
