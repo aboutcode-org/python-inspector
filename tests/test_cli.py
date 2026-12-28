@@ -613,6 +613,8 @@ def test_help_documents_pep508_marker_environment():
     assert "--platform-version" in help_text
     assert "Linux fallback" in help_text
     assert "x86_64" in help_text
+    assert "--allow-prereleases" in help_text
+    assert "--pre" in help_text
 
 
 def test_version_option():

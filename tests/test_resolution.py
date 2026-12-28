@@ -29,6 +29,7 @@ from python_inspector.resolution import get_requirements_from_dependencies
 from python_inspector.resolution import get_requirements_from_python_manifest
 from python_inspector.resolution import is_valid_version
 from python_inspector.resolution import parse_reqs_from_setup_py_insecurely
+from python_inspector.utils import Candidate
 from python_inspector.utils_pypi import Environment
 from python_inspector.utils_pypi import PypiSimpleRepository
 from python_inspector.utils_pypi import get_current_indexes
@@ -335,6 +336,73 @@ def test_iter_matches(mock_versions):
     provider = PythonInputProvider(repos=repos)
     with pytest.raises(NoVersionsFound):
         list(provider._iter_matches("foo-bar", {"foo-bar": []}, {"foo-bar": []}))
+
+
+def test_pinned_prerelease_satisfies_range_requirement():
+    provider = PythonInputProvider()
+    candidate = Candidate(
+        name="genai-endpoints",
+        version=packvers.version.parse("0.2.2rc20251105201257"),
+        extras=set(),
+    )
+    pin = Requirement("genai-endpoints==0.2.2rc20251105201257")
+    range_requirement = Requirement("genai-endpoints<0.3.0,>=0.2.1")
+
+    assert provider.is_satisfied_by(pin, candidate)
+    assert provider.is_satisfied_by(range_requirement, candidate)
+
+
+def test_get_candidates_prefers_stable_versions_by_default():
+    provider = PythonInputProvider()
+    candidates = list(
+        provider.get_candidates(
+            all_versions=["1.0.0", "1.1.0rc1"],
+            requirements={"demo": [Requirement("demo>=1.0.0")]},
+            identifier="demo",
+            bad_versions=[],
+            name="demo",
+            extras=set(),
+        )
+    )
+
+    assert [str(candidate.version) for candidate in candidates] == ["1.0.0"]
+
+
+def test_get_candidates_keeps_prereleases_when_allowed():
+    provider = PythonInputProvider(allow_prereleases=True)
+    candidates = list(
+        provider.get_candidates(
+            all_versions=["1.0.0", "1.1.0rc1"],
+            requirements={"demo": [Requirement("demo>=1.0.0")]},
+            identifier="demo",
+            bad_versions=[],
+            name="demo",
+            extras=set(),
+        )
+    )
+
+    assert [str(candidate.version) for candidate in candidates] == ["1.0.0", "1.1.0rc1"]
+
+
+def test_get_candidates_keeps_pinned_prerelease_without_allow_flag():
+    provider = PythonInputProvider()
+    candidates = list(
+        provider.get_candidates(
+            all_versions=["0.2.1", "0.2.2rc20251105201257"],
+            requirements={
+                "genai-endpoints": [
+                    Requirement("genai-endpoints==0.2.2rc20251105201257"),
+                    Requirement("genai-endpoints<0.3.0,>=0.2.1"),
+                ]
+            },
+            identifier="genai-endpoints",
+            bad_versions=[],
+            name="genai-endpoints",
+            extras=set(),
+        )
+    )
+
+    assert [str(candidate.version) for candidate in candidates] == ["0.2.2rc20251105201257"]
 
 
 HOST_PYTHON_311_MARKER_ENVIRONMENT = {

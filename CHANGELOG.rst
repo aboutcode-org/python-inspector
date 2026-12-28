@@ -3,6 +3,14 @@ Changelog
 
 v0.15.7
 -----------
+- Resolve explicitly pinned pre-release versions together with ordinary
+  range requirements. Candidate selection already accepted a pin such as
+  ``genai-endpoints==0.2.2rc20251105201257``, but the later satisfaction
+  check rejected that pre-release against ``<0.3.0,>=0.2.1`` and raised
+  ``InconsistentCandidate``. Pre-release versions can also be kept eligible
+  when a stable version matches by passing ``--pre`` or
+  ``--allow-prereleases``.
+  https://github.com/aboutcode-org/python-inspector/issues/257
 - Avoid Windows ``PermissionError`` (WinError 32) when pytest-xdist workers
   share the download cache. An invalid cache entry was deleted without the
   cache lock, while another worker still had the same file open. Cache

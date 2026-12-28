@@ -676,6 +676,7 @@ class PythonInputProvider(AbstractProvider):
         repos=tuple(),
         analyze_setup_py_insecurely=True,
         ignore_errors=False,
+        allow_prereleases=False,
     ):
         self.environment = environment
         self.environment_marker = get_environment_marker_from_environment(self.environment)
@@ -685,6 +686,7 @@ class PythonInputProvider(AbstractProvider):
         self.wheel_or_sdist_by_package = {}
         self.analyze_setup_py_insecurely = analyze_setup_py_insecurely
         self.ignore_errors = ignore_errors
+        self.allow_prereleases = allow_prereleases
 
     def identify(self, requirement_or_candidate: Union[Candidate, Requirement]) -> str:
         """Given a requirement, return an identifier for it. Overridden."""
@@ -906,7 +908,9 @@ class PythonInputProvider(AbstractProvider):
                 bad_versions=bad_versions,
             ):
                 valid_versions.append(parsed_version)
-        if not all(version.is_prerelease for version in valid_versions):
+        if not self.allow_prereleases and not all(
+            version.is_prerelease for version in valid_versions
+        ):
             valid_versions = [version for version in valid_versions if not version.is_prerelease]
         for version in valid_versions:
             yield Candidate(name=name, version=version, extras=extras)
@@ -957,11 +961,13 @@ class PythonInputProvider(AbstractProvider):
 
     def is_satisfied_by(self, requirement: Requirement, candidate: Candidate) -> bool:
         """Whether the given requirement can be satisfied by a candidate. Overridden."""
-        if candidate.version in requirement.specifier:
+        if not requirement.specifier:
             return True
-        elif not requirement.specifier:
-            return True
-        return False
+        # Candidate selection already uses prereleases=True. The default
+        # ``in`` check rejects a pre-release against a range such as
+        # ``>=0.2.1``, which made resolvelib raise InconsistentCandidate
+        # for an explicitly pinned pre-release.
+        return requirement.specifier.contains(candidate.version, prereleases=True)
 
     def _iter_dependencies(self, candidate: Candidate) -> Iterable[Requirement]:
         """
