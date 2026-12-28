@@ -319,6 +319,67 @@ def test_cli_with_pydantic_marker_on_windows_python_310():
 
 
 @pytest.mark.online
+def test_cli_with_pinned_prerelease_and_range_requirement():
+    requirements_file = test_env.get_test_loc("prerelease-pin-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-pin-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_prefers_stable_version_without_allow_prereleases():
+    requirements_file = test_env.get_test_loc("prerelease-range-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-range-requirements.txt-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_allow_prereleases():
+    requirements_file = test_env.get_test_loc("prerelease-range-requirements.txt")
+    expected_file = test_env.get_test_loc(
+        "prerelease-range-requirements-allow-prereleases-expected.json", must_exist=False
+    )
+    extra_options = [
+        "--operating-system",
+        "linux",
+        "--python-version",
+        "312",
+        "--allow-prereleases",
+    ]
+    check_requirements_resolution(
+        requirements_file=requirements_file,
+        expected_file=expected_file,
+        extra_options=extra_options,
+        regen=REGEN_TEST_FIXTURES,
+    )
+
+
+@pytest.mark.online
 def test_cli_with_azure_devops_with_python_310():
     requirements_file = test_env.get_test_loc("azure-devops.req.txt")
     expected_file = test_env.get_test_loc("azure-devops.req-310-expected.json", must_exist=False)
