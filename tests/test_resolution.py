@@ -19,9 +19,12 @@ from packvers.requirements import Requirement
 from test_cli import check_data_results
 
 from _packagedcode import models
+from python_inspector.api import get_requirements_from_direct_dependencies
 from python_inspector.api import get_resolved_dependencies
+from python_inspector.dependencies import get_dependencies_from_requirements
 from python_inspector.error import NoVersionsFound
 from python_inspector.resolution import PythonInputProvider
+from python_inspector.resolution import get_environment_marker_from_environment
 from python_inspector.resolution import get_requirements_from_dependencies
 from python_inspector.resolution import get_requirements_from_python_manifest
 from python_inspector.resolution import is_valid_version
@@ -332,3 +335,133 @@ def test_iter_matches(mock_versions):
     provider = PythonInputProvider(repos=repos)
     with pytest.raises(NoVersionsFound):
         list(provider._iter_matches("foo-bar", {"foo-bar": []}, {"foo-bar": []}))
+
+
+HOST_PYTHON_311_MARKER_ENVIRONMENT = {
+    "implementation_name": "cpython",
+    "implementation_version": "3.11.0",
+    "os_name": "posix",
+    "platform_machine": "x86_64",
+    "platform_release": "6.8.0",
+    "platform_system": "Linux",
+    "platform_version": "#1",
+    "python_full_version": "3.11.0",
+    "platform_python_implementation": "CPython",
+    "python_version": "3.11",
+    "sys_platform": "linux",
+}
+
+
+def test_environment_marker_uses_requested_python_full_version():
+    environment = Environment.from_pyver_and_os(python_version="310", operating_system="linux")
+    marker_environment = get_environment_marker_from_environment(environment)
+
+    assert marker_environment["python_version"] == "3.10"
+    assert marker_environment["python_full_version"] == "3.10.0"
+    assert marker_environment["implementation_version"] == "3.10.0"
+    assert marker_environment["os_name"] == "posix"
+    assert marker_environment["sys_platform"] == "linux"
+    assert marker_environment["platform_system"] == "Linux"
+    assert marker_environment["implementation_name"] == "cpython"
+    assert marker_environment["platform_python_implementation"] == "CPython"
+    assert marker_environment["platform_machine"] == "x86_64"
+    assert marker_environment["platform_release"] == "5.4.0"
+    assert marker_environment["platform_version"] == "#1 SMP"
+    assert marker_environment["extra"] == ""
+    assert not Requirement('pytest==7.0.0 ; extra == "dev"').marker.evaluate(marker_environment)
+
+
+def test_environment_marker_uses_optional_platform_inputs():
+    environment = Environment.from_pyver_and_os(
+        python_version="310",
+        operating_system="linux",
+        platform_machine="aarch64",
+        platform_release="6.8.0",
+        platform_version="#1 Ubuntu",
+    )
+    marker_environment = get_environment_marker_from_environment(environment)
+
+    assert marker_environment["platform_machine"] == "aarch64"
+    assert marker_environment["platform_release"] == "6.8.0"
+    assert marker_environment["platform_version"] == "#1 Ubuntu"
+    assert Requirement('zipp==3.8.0 ; platform_machine == "aarch64"').marker.evaluate(
+        marker_environment
+    )
+    assert not Requirement('zipp==3.8.0 ; platform_machine == "x86_64"').marker.evaluate(
+        marker_environment
+    )
+
+
+def test_environment_marker_maps_macos_and_windows_to_pep508_values():
+    macos_environment = Environment.from_pyver_and_os(
+        python_version="310", operating_system="macos"
+    )
+    macos_markers = get_environment_marker_from_environment(macos_environment)
+    assert macos_markers["sys_platform"] == "darwin"
+    assert macos_markers["platform_system"] == "Darwin"
+    assert macos_markers["os_name"] == "posix"
+
+    windows_environment = Environment.from_pyver_and_os(
+        python_version="310", operating_system="windows"
+    )
+    windows_markers = get_environment_marker_from_environment(windows_environment)
+    assert windows_markers["sys_platform"] == "win32"
+    assert windows_markers["platform_system"] == "Windows"
+    assert windows_markers["os_name"] == "nt"
+
+
+@patch(
+    "packvers.markers.default_environment",
+    return_value=HOST_PYTHON_311_MARKER_ENVIRONMENT,
+)
+def test_pep508_markers_do_not_use_host_environment(mock_default_environment):
+    environment = Environment.from_pyver_and_os(python_version="310", operating_system="macos")
+    marker_environment = get_environment_marker_from_environment(environment)
+
+    assert Requirement('zipp==3.8.0 ; sys_platform == "darwin"').marker.evaluate(marker_environment)
+    assert not Requirement('zipp==3.8.0 ; sys_platform == "linux"').marker.evaluate(
+        marker_environment
+    )
+    assert not Requirement('zipp==3.8.0 ; os_name == "nt"').marker.evaluate(marker_environment)
+    assert Requirement('zipp==3.8.0 ; platform_machine == "x86_64"').marker.evaluate(
+        marker_environment
+    )
+
+
+@patch(
+    "packvers.markers.default_environment",
+    return_value=HOST_PYTHON_311_MARKER_ENVIRONMENT,
+)
+def test_python_full_version_marker_follows_requested_python_not_host(mock_default_environment):
+    environment = Environment.from_pyver_and_os(python_version="310", operating_system="linux")
+    marker_environment = get_environment_marker_from_environment(environment)
+    requirement = Requirement('pydantic==2.11.7 ; python_full_version < "3.11"')
+
+    assert requirement.marker.evaluate(marker_environment) is True
+
+    environment = Environment.from_pyver_and_os(python_version="311", operating_system="linux")
+    marker_environment = get_environment_marker_from_environment(environment)
+
+    assert requirement.marker.evaluate(marker_environment) is False
+
+
+@patch(
+    "packvers.markers.default_environment",
+    return_value=HOST_PYTHON_311_MARKER_ENVIRONMENT,
+)
+def test_direct_dependency_with_python_full_version_marker_is_kept_for_target(
+    mock_default_environment,
+):
+    environment = Environment.from_pyver_and_os(python_version="310", operating_system="linux")
+    marker_environment = get_environment_marker_from_environment(environment)
+    requirements_file = setup_test_env.get_test_loc("python-full-version-marker-requirements.txt")
+    dependencies = list(get_dependencies_from_requirements(requirements_file))
+
+    requirements = list(
+        get_requirements_from_direct_dependencies(
+            direct_dependencies=dependencies,
+            environment_marker=marker_environment,
+        )
+    )
+
+    assert [requirement.name for requirement in requirements] == ["pydantic"]

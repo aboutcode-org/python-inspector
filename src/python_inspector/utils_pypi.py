@@ -28,6 +28,7 @@ from urllib.parse import quote_plus
 from urllib.parse import unquote
 from urllib.parse import urlparse
 from urllib.parse import urlunparse
+from urllib.request import url2pathname
 
 import aiofiles
 import aiohttp
@@ -1447,8 +1448,36 @@ class Environment:
         repr=False,
     )
 
+    platform_machine = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_machine marker value."),
+        repr=False,
+    )
+
+    platform_release = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_release marker value."),
+        repr=False,
+    )
+
+    platform_version = attr.ib(
+        type=str,
+        default=None,
+        metadata=dict(help="Optional PEP 508 platform_version marker value."),
+        repr=False,
+    )
+
     @classmethod
-    def from_pyver_and_os(cls, python_version, operating_system):
+    def from_pyver_and_os(
+        cls,
+        python_version,
+        operating_system,
+        platform_machine=None,
+        platform_release=None,
+        platform_version=None,
+    ):
         if "." in python_version:
             python_version = "".join(python_version.split("."))
 
@@ -1458,6 +1487,9 @@ class Environment:
             abis=ABIS_BY_PYTHON_VERSION[python_version],
             platforms=PLATFORMS_BY_OS[operating_system],
             operating_system=operating_system,
+            platform_machine=platform_machine,
+            platform_release=platform_release,
+            platform_version=platform_version,
         )
 
     def get_pip_cli_options(self):
@@ -1700,6 +1732,58 @@ def resolve_relative_url(package_url, url):
 ################################################################################
 
 PYINSP_CACHE_LOCK_TIMEOUT = 120  # in seconds
+_WIN_FILE_RETRY_DELAYS = (0, 0.05, 0.1, 0.2, 0.4, 0.8)
+
+
+def _remove_cached_file(path):
+    """
+    Remove ``path`` if it exists.
+
+    Windows raises ``PermissionError`` (WinError 32) when another process still
+    has the file open. Retry a few times; ignore if the file is already gone.
+    """
+    last_error = None
+    for delay in _WIN_FILE_RETRY_DELAYS:
+        if delay:
+            time.sleep(delay)
+        try:
+            os.remove(path)
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError as exc:
+            last_error = exc
+    if last_error:
+        raise last_error
+
+
+def _replace_cached_file(src, dst):
+    """
+    Replace ``dst`` with ``src``. Retry Windows sharing violations.
+    """
+    last_error = None
+    for delay in _WIN_FILE_RETRY_DELAYS:
+        if delay:
+            time.sleep(delay)
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_error = exc
+    if last_error:
+        raise last_error
+
+
+def _is_zip_cache_valid(path):
+    """
+    Return True if ``path`` is a readable zip. Open the file ourselves so the
+    handle is closed before we return (needed on Windows).
+    """
+    try:
+        with open(path, "rb") as handle:
+            return zipfile.is_zipfile(handle)
+    except OSError:
+        return False
 
 
 @attr.attributes
@@ -1736,30 +1820,26 @@ class Cache:
         cache_key = self.sha256_hash(quote_plus(path_or_url.strip("/")))
         cached = os.path.join(self.directory, cache_key)
         lock_file = f"{cached}.lockfile"
+        cache_lock = lockfile.FileLock(lock_file)
 
-        cache_valid = os.path.exists(cached) and os.path.getsize(cached) > 0
+        def cache_is_valid():
+            try:
+                if not os.path.exists(cached) or os.path.getsize(cached) == 0:
+                    return False
+            except OSError:
+                return False
+            if as_text or not path_or_url.endswith((".whl", ".egg", ".zip")):
+                return True
+            if _is_zip_cache_valid(os.path.realpath(cached)):
+                return True
+            if TRACE_DEEP:
+                print(f"        FILE CACHE INVALID (corrupted zip): {path_or_url}")
+            return False
 
-        # Validate cached wheel/egg files.
-        if cache_valid and not as_text:
-            if path_or_url.endswith((".whl", ".egg", ".zip")):
-                try:
-                    cached_resolved = os.path.realpath(cached)
-                    if not zipfile.is_zipfile(cached_resolved):
-                        if TRACE_DEEP:
-                            print(f"        FILE CACHE INVALID (corrupted zip): {path_or_url}")
-                        cache_valid = False
-                except (FileNotFoundError, OSError):
-                    # File was deleted/modified by another task - treat as cache miss
-                    if TRACE_DEEP:
-                        print(f"        FILE CACHE VANISHED during validation: {path_or_url}")
-                    cache_valid = False
+        with cache_lock.locked(timeout=PYINSP_CACHE_LOCK_TIMEOUT):
+            cache_valid = cache_is_valid()
 
         if force or not cache_valid:
-            if not cache_valid and os.path.exists(cached):
-                if TRACE_DEEP:
-                    print(f"        FILE CACHE INVALID (empty file): {path_or_url}")
-                os.remove(cached)
-
             if TRACE_DEEP:
                 print(f"        FILE CACHE MISS: {path_or_url}")
             content = await get_file_content(
@@ -1770,18 +1850,24 @@ class Cache:
                 echo_func=echo_func,
             )
             wmode = "w" if as_text else "wb"
+            tmp = f"{cached}.{os.getpid()}.{time.time_ns()}.tmp"
 
-            # acquire lock and wait until timeout to get a lock or die
-            with lockfile.FileLock(lock_file).locked(timeout=PYINSP_CACHE_LOCK_TIMEOUT):
-                async with aiofiles.open(cached, mode=wmode) as fo:
-                    await fo.write(content)
+            with cache_lock.locked(timeout=PYINSP_CACHE_LOCK_TIMEOUT):
+                if not force and cache_is_valid():
+                    return await get_local_file_content(path=cached, as_text=as_text), cached
+                try:
+                    async with aiofiles.open(tmp, mode=wmode) as fo:
+                        await fo.write(content)
+                    _replace_cached_file(tmp, cached)
+                finally:
+                    if os.path.lexists(tmp):
+                        _remove_cached_file(tmp)
             return content, cached
-        else:
-            if TRACE_DEEP:
-                print(f"        FILE CACHE HIT: {path_or_url}")
-            # also lock on read to avoid race conditions
-            with lockfile.FileLock(lock_file).locked(timeout=PYINSP_CACHE_LOCK_TIMEOUT):
-                return await get_local_file_content(path=cached, as_text=as_text), cached
+
+        if TRACE_DEEP:
+            print(f"        FILE CACHE HIT: {path_or_url}")
+        with cache_lock.locked(timeout=PYINSP_CACHE_LOCK_TIMEOUT):
+            return await get_local_file_content(path=cached, as_text=as_text), cached
 
 
 CACHE = Cache()
@@ -1810,13 +1896,56 @@ async def get_file_content(
         )
         return content
 
-    elif path_or_url.startswith("file://") or (
-        path_or_url.startswith("/") and os.path.exists(path_or_url)
-    ):
+    elif is_local_path_or_file_url(path_or_url):
         return await get_local_file_content(path=path_or_url, as_text=as_text)
 
     else:
         raise Exception(f"Unsupported URL scheme: {path_or_url}")
+
+
+def is_local_path_or_file_url(path_or_url):
+    """
+    Return True when ``path_or_url`` is a ``file://`` URL or a local filesystem
+    path. Windows drive paths are treated as local paths.
+    """
+    if not path_or_url:
+        return False
+    if path_or_url.startswith("file:"):
+        return True
+    if urlparse(path_or_url).scheme in ("http", "https"):
+        return False
+    return (
+        os.path.isabs(path_or_url)
+        or is_windows_absolute_path(path_or_url)
+        or os.path.exists(path_or_url)
+    )
+
+
+def is_windows_absolute_path(path_or_url):
+    """
+    Return True for a Windows drive path or UNC path.
+    """
+    if path_or_url.startswith("\\\\"):
+        return True
+    return (
+        len(path_or_url) >= 3
+        and path_or_url[0].isalpha()
+        and path_or_url[1] == ":"
+        and path_or_url[2] in "\\/"
+    )
+
+
+def filesystem_path_from_path_or_file_url(path_or_url):
+    """
+    Return a filesystem path for ``path_or_url``.
+
+    ``file://`` URLs are converted with ``url2pathname`` so a Windows file URL
+    becomes a drive path that can be opened.
+    """
+    if path_or_url.startswith("file:"):
+        parsed = urlparse(path_or_url)
+        return url2pathname(unquote(parsed.path))
+    return path_or_url
 
 
 async def get_local_file_content(path: str, as_text=True) -> str:
@@ -1824,8 +1953,7 @@ async def get_local_file_content(path: str, as_text=True) -> str:
     Return the content at `url` as text. Return the content as bytes is
     `as_text` is False.
     """
-    if path.startswith("file://"):
-        path = path[7:]
+    path = filesystem_path_from_path_or_file_url(path)
 
     mode = "r" if as_text else "rb"
     async with aiofiles.open(path, mode=mode) as fo:

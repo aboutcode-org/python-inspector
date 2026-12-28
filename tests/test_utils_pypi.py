@@ -11,10 +11,12 @@
 
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import quote_plus
 
 import pytest
 
 from python_inspector import utils_pypi
+from python_inspector.utils_pypi import Cache
 from python_inspector.utils_pypi import Distribution
 from python_inspector.utils_pypi import PypiPackage
 from python_inspector.utils_pypi import Sdist
@@ -289,3 +291,60 @@ async def test_same_wheel_filename_from_different_indexes_keeps_distinct_bytes(
     assert Path(attacker_path).read_bytes() == b"attacker-bytes"
     assert not (cache_dir / filename).exists()
     assert not (cache_dir / filename).is_symlink()
+
+
+def test_windows_drive_and_unc_paths_are_local():
+    windows_path = (
+        r"C:\Users\VssAdministrator\AppData\Local\Temp\pytest-of-VssAdministrator"
+        r"\demo-1.0.0-py3-none-any.whl"
+    )
+    assert utils_pypi.is_local_path_or_file_url(windows_path)
+    assert utils_pypi.is_windows_absolute_path(windows_path)
+    assert utils_pypi.is_local_path_or_file_url(r"\\server\share\demo-1.0.0-py3-none-any.whl")
+    assert not utils_pypi.is_local_path_or_file_url("https://example.com/demo.whl")
+
+
+@pytest.mark.asyncio
+async def test_get_file_content_reads_local_absolute_path(tmp_path):
+    wheel = tmp_path / "demo-1.0.0-py3-none-any.whl"
+    wheel.write_bytes(b"local-bytes")
+
+    content = await utils_pypi.get_file_content(
+        path_or_url=str(wheel),
+        credentials=None,
+        as_text=False,
+    )
+
+    assert content == b"local-bytes"
+
+
+@pytest.mark.asyncio
+async def test_get_file_content_reads_local_file_url(tmp_path):
+    wheel = tmp_path / "demo-1.0.0-py3-none-any.whl"
+    wheel.write_bytes(b"file-url-bytes")
+
+    content = await utils_pypi.get_file_content(
+        path_or_url=wheel.as_uri(),
+        credentials=None,
+        as_text=False,
+    )
+
+    assert content == b"file-url-bytes"
+
+
+@pytest.mark.asyncio
+async def test_cache_replaces_invalid_entry_instead_of_unlinking_unlocked(tmp_path):
+    cache = Cache(directory=str(tmp_path))
+    source = tmp_path / "payload.txt"
+    source.write_text("fresh", encoding="utf-8")
+    cached = tmp_path / cache.sha256_hash(quote_plus(str(source).strip("/")))
+    cached.write_bytes(b"")
+
+    content, path = await cache.get(
+        credentials=None,
+        path_or_url=str(source),
+        as_text=True,
+    )
+
+    assert content == "fresh"
+    assert Path(path).read_text(encoding="utf-8") == "fresh"

@@ -120,14 +120,102 @@ def get_deps_from_distribution(
     return deps
 
 
+# Linux defaults for PEP 508 markers that --python-version and
+# --operating-system do not determine. These match the x86_64 Linux
+# platform tags already used for wheel selection.
+LINUX_DEFAULT_OS_NAME = "posix"
+LINUX_DEFAULT_SYS_PLATFORM = "linux"
+LINUX_DEFAULT_PLATFORM_SYSTEM = "Linux"
+LINUX_DEFAULT_IMPLEMENTATION_NAME = "cpython"
+LINUX_DEFAULT_PLATFORM_PYTHON_IMPLEMENTATION = "CPython"
+LINUX_DEFAULT_PLATFORM_MACHINE = "x86_64"
+LINUX_DEFAULT_PLATFORM_RELEASE = "5.4.0"
+LINUX_DEFAULT_PLATFORM_VERSION = "#1 SMP"
+
+# Map python-inspector --operating-system values to PEP 508 marker values.
+PEP508_MARKERS_BY_OS = {
+    "linux": {
+        "os_name": "posix",
+        "sys_platform": "linux",
+        "platform_system": "Linux",
+    },
+    "macos": {
+        "os_name": "posix",
+        "sys_platform": "darwin",
+        "platform_system": "Darwin",
+    },
+    "windows": {
+        "os_name": "nt",
+        "sys_platform": "win32",
+        "platform_system": "Windows",
+    },
+}
+
+# Map packaging implementation tags to PEP 508 marker values.
+PEP508_MARKERS_BY_IMPLEMENTATION = {
+    "cp": {
+        "implementation_name": "cpython",
+        "platform_python_implementation": "CPython",
+    },
+    "pp": {
+        "implementation_name": "pypy",
+        "platform_python_implementation": "PyPy",
+    },
+}
+
+
 def get_environment_marker_from_environment(environment):
+    """
+    Return a complete PEP 508 marker environment for ``environment``.
+
+    ``Marker.evaluate()`` fills any omitted field from the interpreter running
+    python-inspector. Every PEP 508 marker is therefore set here from the
+    requested ``--python-version`` and ``--operating-system``.
+
+    ``--python-version`` selects a major.minor release, so
+    ``python_full_version`` and ``implementation_version`` use ``.0`` as the
+    micro version. ``macos`` maps to ``sys_platform`` ``darwin`` and
+    ``windows`` maps to ``win32``.
+
+    ``platform_machine``, ``platform_release``, and ``platform_version`` use
+    the optional values from ``environment`` when provided. Otherwise they
+    use Linux defaults: ``x86_64``, ``5.4.0``, and ``#1 SMP``.
+
+    ``extra`` is set to an empty string because no extra is selected.
+    ``packvers`` omits ``extra`` from its default marker environment, so
+    leaving it unset raises ``UndefinedEnvironmentName`` when a dependency
+    uses an ``extra`` marker.
+    """
+    python_version = environment.python_version
+    if python_version and "." not in python_version:
+        python_version = get_python_version_from_env_tag(python_version=python_version)
+    if python_version:
+        python_full_version = f"{python_version}.0"
+
+    os_markers = PEP508_MARKERS_BY_OS.get(environment.operating_system) or {
+        "os_name": LINUX_DEFAULT_OS_NAME,
+        "sys_platform": LINUX_DEFAULT_SYS_PLATFORM,
+        "platform_system": LINUX_DEFAULT_PLATFORM_SYSTEM,
+    }
+    implementation = environment.implementation or "cp"
+    implementation_markers = PEP508_MARKERS_BY_IMPLEMENTATION.get(implementation) or {
+        "implementation_name": LINUX_DEFAULT_IMPLEMENTATION_NAME,
+        "platform_python_implementation": LINUX_DEFAULT_PLATFORM_PYTHON_IMPLEMENTATION,
+    }
+
     return {
         "extra": "",
-        "python_version": get_python_version_from_env_tag(
-            python_version=environment.python_version
-        ),
-        "platform_system": environment.operating_system.capitalize(),
-        "sys_platform": environment.operating_system,
+        "python_version": python_version,
+        "python_full_version": python_full_version,
+        "implementation_name": implementation_markers["implementation_name"],
+        "implementation_version": python_full_version,
+        "platform_python_implementation": implementation_markers["platform_python_implementation"],
+        "os_name": os_markers["os_name"],
+        "sys_platform": os_markers["sys_platform"],
+        "platform_system": os_markers["platform_system"],
+        "platform_machine": environment.platform_machine or LINUX_DEFAULT_PLATFORM_MACHINE,
+        "platform_release": environment.platform_release or LINUX_DEFAULT_PLATFORM_RELEASE,
+        "platform_version": environment.platform_version or LINUX_DEFAULT_PLATFORM_VERSION,
     }
 
 
