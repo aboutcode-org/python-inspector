@@ -3,6 +3,14 @@ Changelog
 
 v0.15.7
 -----------
+- Resolve dependencies declared in a ``pyproject.toml`` file. Pass
+  ``--pyproject`` to read PEP 621 ``[project]`` metadata, including
+  ``dependencies``, ``optional-dependencies``, and ``requires-python``.
+  Setuptools dynamic dependency files and Poetry
+  ``[tool.poetry.dependencies]`` are also accepted. Optional extras and
+  Poetry groups are recorded in the parsed file data; resolution uses
+  the install requirements, as it does for ``setup.py``.
+  https://github.com/aboutcode-org/python-inspector/issues/197
 - Resolve explicitly pinned pre-release versions together with ordinary
   range requirements. Candidate selection already accepted a pin such as
   ``genai-endpoints==0.2.2rc20251105201257``, but the later satisfaction

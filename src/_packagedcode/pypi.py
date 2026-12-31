@@ -407,7 +407,6 @@ def get_resource_for_path(path, root, codebase):
     return root
 
 
-# FIXME: Implement me
 class PyprojectTomlHandler(models.NonAssemblableDatafileHandler):
     datasource_id = 'pypi_pyproject_toml'
     path_patterns = ('*pyproject.toml',)
@@ -415,6 +414,492 @@ class PyprojectTomlHandler(models.NonAssemblableDatafileHandler):
     default_primary_language = 'Python'
     description = 'Python pyproject.toml'
     documentation_url = 'https://peps.python.org/pep-0621/'
+
+    @classmethod
+    def parse(cls, location):
+        data = load_toml_file(location)
+        project = data.get('project') or {}
+        poetry = ((data.get('tool') or {}).get('poetry') or {})
+        dynamic = project.get('dynamic') or []
+
+        name = project.get('name') or poetry.get('name')
+        version = project.get('version')
+        if version is None and 'version' not in dynamic:
+            version = poetry.get('version')
+        if version is not None:
+            version = str(version)
+
+        description = project.get('description') or poetry.get('description')
+        keywords = project.get('keywords') or poetry.get('keywords') or []
+        if isinstance(keywords, str):
+            keywords = [keywords]
+
+        declared_license = get_pyproject_declared_license(project, poetry)
+        parties = get_pyproject_parties(project, poetry)
+        urls, extra_data = get_pyproject_urls(project, poetry, name=name, version=version)
+
+        python_requires = project.get('requires-python')
+        if not python_requires:
+            poetry_python = (poetry.get('dependencies') or {}).get('python')
+            if isinstance(poetry_python, dict):
+                poetry_python = poetry_python.get('version')
+            if isinstance(poetry_python, str):
+                python_requires = poetry_constraint_to_pep440(poetry_python) or None
+        if python_requires:
+            extra_data['python_requires'] = python_requires
+
+        dependencies = get_pyproject_dependencies(
+            data=data,
+            location=location,
+            project=project,
+            poetry=poetry,
+        )
+
+        yield models.PackageData(
+            datasource_id=cls.datasource_id,
+            type=cls.default_package_type,
+            primary_language=cls.default_primary_language,
+            name=name,
+            version=version,
+            description=description,
+            parties=parties,
+            declared_license=declared_license,
+            dependencies=dependencies,
+            keywords=keywords,
+            extra_data=extra_data,
+            **urls,
+        )
+
+
+def load_toml_file(location):
+    """
+    Return a mapping parsed from the TOML file at ``location``.
+    """
+    try:
+        import tomllib
+
+        with open(location, 'rb') as f:
+            return tomllib.load(f)
+    except ImportError:
+        import toml
+
+        return toml.load(location)
+
+
+def get_pyproject_declared_license(project, poetry):
+    """
+    Return a declared license mapping from PEP 621 or Poetry metadata.
+    """
+    license_field = project.get('license')
+    if isinstance(license_field, str) and license_field:
+        return {'license': license_field}
+    if isinstance(license_field, dict):
+        text = license_field.get('text')
+        if text:
+            return {'license': text}
+        license_file = license_field.get('file')
+        if license_file:
+            return {'license': license_file}
+    poetry_license = poetry.get('license')
+    if poetry_license:
+        return {'license': poetry_license}
+    return None
+
+
+def get_pyproject_parties(project, poetry):
+    """
+    Return author and maintainer parties from PEP 621 or Poetry metadata.
+    """
+    parties = []
+    for role, key in (('author', 'authors'), ('maintainer', 'maintainers')):
+        people = project.get(key)
+        if people:
+            for person in people:
+                if isinstance(person, dict):
+                    parties.append(
+                        models.Party(
+                            type=models.party_person,
+                            name=person.get('name'),
+                            role=role,
+                            email=person.get('email'),
+                        )
+                    )
+                elif isinstance(person, str) and person:
+                    name, email = parse_poetry_author(person)
+                    parties.append(
+                        models.Party(
+                            type=models.party_person,
+                            name=name,
+                            role=role,
+                            email=email,
+                        )
+                    )
+        elif role == 'author':
+            for person in poetry.get('authors') or []:
+                name, email = parse_poetry_author(person)
+                parties.append(
+                    models.Party(
+                        type=models.party_person,
+                        name=name,
+                        role='author',
+                        email=email,
+                    )
+                )
+    return parties
+
+
+def parse_poetry_author(author):
+    """
+    Return a (name, email) tuple from a Poetry author string.
+    """
+    if not isinstance(author, str):
+        return None, None
+    match = re.match(r'^(?P<name>.*?)\s*<(?P<email>[^>]+)>\s*$', author)
+    if match:
+        return match.group('name').strip() or None, match.group('email').strip()
+    return author.strip() or None, None
+
+
+def get_pyproject_urls(project, poetry, name, version):
+    """
+    Return homepage and related URLs from PEP 621 or Poetry metadata.
+    """
+    urls = {}
+    extra_data = {}
+    project_urls = dict(project.get('urls') or {})
+    if poetry.get('homepage') and 'Homepage' not in project_urls:
+        project_urls['Homepage'] = poetry.get('homepage')
+    if poetry.get('repository') and 'Repository' not in project_urls:
+        project_urls['Repository'] = poetry.get('repository')
+
+    homepage = (
+        project_urls.get('Homepage')
+        or project_urls.get('homepage')
+        or project_urls.get('Home')
+    )
+    if homepage:
+        urls['homepage_url'] = homepage
+    repository = (
+        project_urls.get('Repository')
+        or project_urls.get('repository')
+        or project_urls.get('Source')
+        or project_urls.get('source')
+    )
+    if repository:
+        urls['code_view_url'] = repository
+    issues = (
+        project_urls.get('Issues')
+        or project_urls.get('issues')
+        or project_urls.get('Tracker')
+        or project_urls.get('Bug Tracker')
+    )
+    if issues:
+        urls['bug_tracking_url'] = issues
+    if project_urls:
+        extra_data['project_urls'] = project_urls
+    if name and version:
+        urls['repository_homepage_url'] = f'https://pypi.org/project/{name}'
+        urls['repository_download_url'] = (
+            f'https://pypi.org/packages/source/{name[0]}/{name}/{name}-{version}.tar.gz'
+        )
+        urls['api_data_url'] = f'https://pypi.org/pypi/{name}/{version}/json'
+    elif name:
+        urls['repository_homepage_url'] = f'https://pypi.org/project/{name}'
+        urls['api_data_url'] = f'https://pypi.org/pypi/{name}/json'
+    return urls, extra_data
+
+
+def get_pyproject_dependencies(data, location, project, poetry):
+    """
+    Return DependentPackage objects declared in a pyproject.toml mapping.
+    """
+    dependencies = []
+    dynamic = project.get('dynamic') or []
+    project_dir = os.path.dirname(os.path.abspath(location))
+
+    install_requires = None
+    if 'dependencies' in project and 'dependencies' not in dynamic:
+        install_requires = list(project.get('dependencies') or [])
+    if install_requires is None:
+        install_requires = get_setuptools_dynamic_requirements(
+            data=data,
+            project_dir=project_dir,
+            field='dependencies',
+        )
+    if install_requires is None and poetry.get('dependencies'):
+        install_requires = get_poetry_requirement_strings(
+            poetry_dependencies=poetry.get('dependencies') or {},
+            optional=False,
+        )
+    dependencies.extend(get_requires_dependencies(install_requires or [], default_scope='install'))
+
+    optional_dependencies = None
+    if 'optional-dependencies' in project and 'optional-dependencies' not in dynamic:
+        optional_dependencies = project.get('optional-dependencies') or {}
+    if optional_dependencies is None:
+        optional_dependencies = get_setuptools_dynamic_optional_dependencies(
+            data=data,
+            project_dir=project_dir,
+        )
+    if optional_dependencies:
+        for extra, requires in optional_dependencies.items():
+            extra_requires = list(requires or [])
+            dependencies.extend(
+                get_requires_dependencies(extra_requires, default_scope=extra)
+            )
+    elif poetry.get('dependencies'):
+        extras = poetry.get('extras') or {}
+        optional_requires = get_poetry_requirement_strings(
+            poetry_dependencies=poetry.get('dependencies') or {},
+            optional=True,
+        )
+        extra_by_package = {}
+        for extra, names in extras.items():
+            for package_name in names or []:
+                extra_by_package[canonicalize_name(package_name)] = extra
+        for req in optional_requires:
+            parsed = Requirement(req)
+            scope = extra_by_package.get(canonicalize_name(parsed.name), 'optional')
+            dependencies.extend(get_requires_dependencies([req], default_scope=scope))
+
+    poetry_groups = poetry.get('group') or {}
+    for group_name, group in poetry_groups.items():
+        group_requires = get_poetry_requirement_strings(
+            poetry_dependencies=(group or {}).get('dependencies') or {},
+            optional=None,
+        )
+        dependencies.extend(get_requires_dependencies(group_requires, default_scope=group_name))
+
+    return dependencies
+
+
+def get_setuptools_dynamic_requirements(data, project_dir, field):
+    """
+    Return requirement strings from setuptools dynamic file metadata, or None.
+    """
+    setuptools_dynamic = ((data.get('tool') or {}).get('setuptools') or {}).get('dynamic') or {}
+    spec = setuptools_dynamic.get(field)
+    files = get_dynamic_requirement_files(spec)
+    if files is None:
+        return None
+    return read_requirement_files(project_dir=project_dir, files=files)
+
+
+def get_setuptools_dynamic_optional_dependencies(data, project_dir):
+    """
+    Return a mapping of extra name to requirement strings from setuptools
+    dynamic optional-dependencies, or None.
+    """
+    setuptools_dynamic = ((data.get('tool') or {}).get('setuptools') or {}).get('dynamic') or {}
+    spec = setuptools_dynamic.get('optional-dependencies')
+    if not isinstance(spec, dict):
+        return None
+    optional_dependencies = {}
+    for extra, extra_spec in spec.items():
+        files = get_dynamic_requirement_files(extra_spec)
+        if files is None:
+            continue
+        optional_dependencies[extra] = read_requirement_files(project_dir=project_dir, files=files)
+    return optional_dependencies
+
+
+def get_dynamic_requirement_files(spec):
+    """
+    Return a list of requirement file paths from a setuptools dynamic spec.
+    """
+    if spec is None:
+        return None
+    if isinstance(spec, str):
+        return [spec]
+    if isinstance(spec, list):
+        files = []
+        for item in spec:
+            item_files = get_dynamic_requirement_files(item)
+            if item_files:
+                files.extend(item_files)
+        return files
+    if isinstance(spec, dict):
+        file_value = spec.get('file')
+        if isinstance(file_value, str):
+            return [file_value]
+        if isinstance(file_value, list):
+            return list(file_value)
+    return None
+
+
+def read_requirement_files(project_dir, files):
+    """
+    Return requirement strings read from ``files`` relative to ``project_dir``.
+    """
+    requires = []
+    for file_name in files:
+        location = os.path.join(project_dir, file_name)
+        dependent_packages, _ = get_requirements_txt_dependencies(location=location)
+        for dependent_package in dependent_packages:
+            if dependent_package.extracted_requirement:
+                requires.append(dependent_package.extracted_requirement)
+    return requires
+
+
+def get_poetry_requirement_strings(poetry_dependencies, optional=False):
+    """
+    Return PEP 508 requirement strings from a Poetry dependencies mapping.
+
+    ``optional`` selects required packages when False, optional packages when
+    True, and every package when None.
+    """
+    requires = []
+    for name, spec in (poetry_dependencies or {}).items():
+        if name == 'python':
+            continue
+        requirement = poetry_dependency_to_requirement(name=name, spec=spec, optional=optional)
+        if requirement:
+            requires.append(requirement)
+    return requires
+
+
+def poetry_dependency_to_requirement(name, spec, optional=False):
+    """
+    Return a PEP 508 requirement string for one Poetry dependency, or None.
+    """
+    extras = []
+    markers = None
+    constraint = None
+    is_optional = False
+
+    if isinstance(spec, str):
+        constraint = spec
+    elif isinstance(spec, dict):
+        if spec.get('git') or spec.get('path') or spec.get('url'):
+            return None
+        is_optional = bool(spec.get('optional'))
+        extras = spec.get('extras') or []
+        markers = spec.get('markers')
+        constraint = spec.get('version') or '*'
+        python_constraint = spec.get('python')
+        if python_constraint:
+            python_marker = poetry_python_constraint_to_marker(python_constraint)
+            if python_marker:
+                markers = f'({markers}) and ({python_marker})' if markers else python_marker
+    else:
+        return None
+
+    if optional is True and not is_optional:
+        return None
+    if optional is False and is_optional:
+        return None
+
+    extras_suffix = f"[{','.join(extras)}]" if extras else ''
+    pep440 = poetry_constraint_to_pep440(constraint)
+    requirement = f'{name}{extras_suffix}{pep440}'
+    if markers:
+        requirement = f'{requirement}; {markers}'
+    return requirement
+
+
+def poetry_constraint_to_pep440(constraint):
+    """
+    Return a PEP 440 specifier converted from a Poetry version constraint.
+    """
+    if constraint is None:
+        return ''
+    constraint = str(constraint).strip()
+    if not constraint or constraint == '*':
+        return ''
+    if '||' in constraint:
+        raise ValueError(f'Unsupported Poetry version constraint: {constraint!r}')
+
+    parts = [part.strip() for part in constraint.split(',') if part.strip()]
+    converted = []
+    for part in parts:
+        converted_part = convert_poetry_constraint_part(part)
+        if converted_part:
+            converted.append(converted_part)
+    return ','.join(converted)
+
+
+def convert_poetry_constraint_part(part):
+    """
+    Return a PEP 440 specifier fragment for one Poetry constraint part.
+    """
+    if part.startswith('^'):
+        return poetry_caret_to_pep440(part[1:].strip())
+    if part.startswith('~') and not part.startswith('~='):
+        return poetry_tilde_to_pep440(part[1:].strip())
+    if part.endswith('.*'):
+        return poetry_wildcard_to_pep440(part)
+    if part[0] in '><=!~':
+        return part.replace(' ', '')
+    return f'=={part}'
+
+
+def poetry_caret_to_pep440(version):
+    """
+    Return a PEP 440 range for a Poetry caret constraint.
+    """
+    release = poetry_release_tuple(version)
+    lower = version
+    major = release[0]
+    minor = release[1] if len(release) > 1 else 0
+    patch = release[2] if len(release) > 2 else 0
+    if major != 0:
+        upper = f'{major + 1}.0.0'
+    elif len(release) == 1:
+        upper = '1.0.0'
+    elif minor != 0 or len(release) == 2:
+        upper = f'0.{minor + 1}.0'
+    else:
+        upper = f'0.0.{patch + 1}'
+    return f'>={lower},<{upper}'
+
+
+def poetry_tilde_to_pep440(version):
+    """
+    Return a PEP 440 range for a Poetry tilde constraint.
+    """
+    release = poetry_release_tuple(version)
+    lower = version
+    if len(release) == 1:
+        upper = f'{release[0] + 1}.0.0'
+    else:
+        upper = f'{release[0]}.{release[1] + 1}.0'
+    return f'>={lower},<{upper}'
+
+
+def poetry_wildcard_to_pep440(version):
+    """
+    Return a PEP 440 range for a Poetry wildcard constraint such as ``1.2.*``.
+    """
+    prefix = version[:-2]
+    release = poetry_release_tuple(prefix)
+    if len(release) == 1:
+        upper = f'{release[0] + 1}.0.0'
+        lower = f'{release[0]}.0.0'
+    else:
+        upper = f'{release[0]}.{release[1] + 1}.0'
+        lower = f'{release[0]}.{release[1]}.0'
+    return f'>={lower},<{upper}'
+
+
+def poetry_release_tuple(version):
+    """
+    Return the numeric release tuple from a Poetry version string.
+    """
+    parsed = packaging.version.Version(version)
+    return parsed.release
+
+
+def poetry_python_constraint_to_marker(constraint):
+    """
+    Return a python_version marker for a Poetry python constraint, or None.
+    """
+    pep440 = poetry_constraint_to_pep440(constraint)
+    if not pep440:
+        return None
+    markers = []
+    for specifier in packaging.specifiers.SpecifierSet(pep440):
+        markers.append(f'python_version {specifier.operator} "{specifier.version}"')
+    return ' and '.join(markers)
 
 
 META_DIR_SUFFIXES = '.dist-info', '.egg-info', 'EGG-INFO',

@@ -7,11 +7,12 @@ python-inspector - inspect Python package dependencies and metadata
 
 - resolve PyPI packages dependencies
 
-- parse various requirements.txt files, setup.py files and PEP 751
-  pylock.toml lock files as input for resolving dependencies.
+- parse various requirements.txt files, setup.py files, pyproject.toml
+  files and PEP 751 pylock.toml lock files as input for resolving
+  dependencies.
 
 - parse various manifests and packages files such as
-  Pipfile, pyproject.toml, poetry.lock and setup.cfg and legacy and
+  Pipfile, poetry.lock and setup.cfg and legacy and
   current metadata file formats for eggs, wheels and sdist. These
   have not been wired with the command line yet.
 
