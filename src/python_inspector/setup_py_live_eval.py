@@ -18,10 +18,9 @@ try:
 except ImportError:  # pragma: no cover
     import ConfigParser as configparser
 
-import distutils.core
 
 import mock
-import setuptools
+
 from commoncode.command import pushd
 from packvers.requirements import Requirement
 
@@ -111,11 +110,27 @@ def iter_requirements(level, extras, setup_file):
                     "defaulting to 'distutils.core'."
                 )
                 setup_provider = "distutils.core"
-            with mock.patch.object(eval(setup_provider), "setup") as mock_setup:
+            if setup_provider == "distutils.core":
+                try:
+                    import distutils.core as setup_module
+                except ImportError:
+                    try:
+                        from setuptools._distutils import core as setup_module
+                    except ImportError as e:
+                        raise ImportError(
+                            "Executing a distutils-based setup.py requires setuptools "
+                            "or an available distutils implementation."
+                        ) from e
+            else:
+                import setuptools as setup_module
+
+            with mock.patch.object(setup_module, "setup") as mock_setup:
                 sys.path.append(os.path.dirname(setup_file))
-                g = {"__file__": setup_file, "__name__": "__main__"}
-                exec(file_contents, g)
-            sys.path.pop()
+                try:
+                    g = {"__file__": setup_file, "__name__": "__main__"}
+                    exec(file_contents, g)
+                finally:
+                    sys.path.pop()
             # removing the assertion `assert g["setup"]`` since this is not true for all cases
             # for example when setuptools.setup() is called instead of setup()
 
