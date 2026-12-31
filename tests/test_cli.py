@@ -29,6 +29,8 @@ test_env = FileDrivenTesting()
 test_env.test_data_dir = os.path.join(os.path.dirname(__file__), "data")
 setup_test_env = FileDrivenTesting()
 setup_test_env.test_data_dir = os.path.join(os.path.dirname(__file__), "data", "setup")
+pyproject_test_env = FileDrivenTesting()
+pyproject_test_env.test_data_dir = os.path.join(os.path.dirname(__file__), "data", "pyproject")
 
 
 def clear_environ():
@@ -676,6 +678,7 @@ def test_help_documents_pep508_marker_environment():
     assert "x86_64" in help_text
     assert "--allow-prereleases" in help_text
     assert "--pre" in help_text
+    assert "--pyproject" in help_text
 
 
 def test_version_option():
@@ -757,6 +760,12 @@ def test_passing_of_missing_pylock_file():
     assert "Invalid value for '--pylock'" in stderr
 
 
+def test_passing_of_missing_pyproject_file():
+    options = ["--pyproject", "missing-pyproject.toml", "--json", "-"]
+    rc, stdout, stderr = run_cli(options=options, expected_rc=2, get_env=False)
+    assert "Invalid value for '--pyproject'" in stderr
+
+
 @pytest.mark.online
 def test_cli_with_pylock_toml(regen=REGEN_TEST_FIXTURES):
     pylock_file = test_env.get_test_loc("pylock.toml")
@@ -773,6 +782,77 @@ def test_cli_with_pylock_toml(regen=REGEN_TEST_FIXTURES):
         expected_file=expected_file,
         extra_options=extra_options,
         regen=regen,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_pep621_pyproject(regen=REGEN_TEST_FIXTURES):
+    pyproject_file = pyproject_test_env.get_test_loc("pep621-pyproject.toml")
+    expected_file = pyproject_test_env.get_test_loc(
+        "pep621-pyproject.toml-expected.json", must_exist=False
+    )
+    check_pyproject_resolution(
+        pyproject_file=pyproject_file,
+        expected_file=expected_file,
+        regen=regen,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_poetry_pyproject(regen=REGEN_TEST_FIXTURES):
+    pyproject_file = pyproject_test_env.get_test_loc("poetry-pyproject.toml")
+    expected_file = pyproject_test_env.get_test_loc(
+        "poetry-pyproject.toml-expected.json", must_exist=False
+    )
+    check_pyproject_resolution(
+        pyproject_file=pyproject_file,
+        expected_file=expected_file,
+        regen=regen,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_dynamic_pyproject(regen=REGEN_TEST_FIXTURES):
+    pyproject_file = pyproject_test_env.get_test_loc("dynamic/pyproject.toml")
+    expected_file = pyproject_test_env.get_test_loc(
+        "dynamic/pyproject.toml-expected.json", must_exist=False
+    )
+    check_pyproject_resolution(
+        pyproject_file=pyproject_file,
+        expected_file=expected_file,
+        regen=regen,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_pyproject_markers_on_linux(regen=REGEN_TEST_FIXTURES):
+    pyproject_file = pyproject_test_env.get_test_loc("markers-pyproject.toml")
+    expected_file = pyproject_test_env.get_test_loc(
+        "markers-pyproject.toml-expected.json", must_exist=False
+    )
+    check_pyproject_resolution(
+        pyproject_file=pyproject_file,
+        expected_file=expected_file,
+        extra_options=["--operating-system", "linux", "--python-version", "38"],
+        regen=regen,
+    )
+
+
+@pytest.mark.online
+def test_cli_with_pyproject_requires_python_failure():
+    pyproject_file = pyproject_test_env.get_test_loc("requires-python-pyproject.toml")
+    expected_file = pyproject_test_env.get_test_loc(
+        "requires-python-pyproject.toml-expected.json", must_exist=False
+    )
+    check_pyproject_resolution(
+        pyproject_file=pyproject_file,
+        expected_file=expected_file,
+        extra_options=["--python-version", "38"],
+        expected_rc=1,
+        message=(
+            f"Python version 3.8 is not compatible with pyproject.toml "
+            f"{pyproject_file} python_requires >=3.12"
+        ),
     )
 
 
@@ -804,6 +884,24 @@ def check_pylock_resolution(
     options.extend(extra_options)
     run_cli(options=options)
     check_json_file_results(result_file=result_file, expected_file=expected_file, regen=regen)
+
+
+def check_pyproject_resolution(
+    pyproject_file,
+    expected_file,
+    extra_options=tuple(),
+    regen=REGEN_TEST_FIXTURES,
+    expected_rc=0,
+    message="",
+):
+    result_file = pyproject_test_env.get_temp_file(file_name="json")
+    options = ["--pyproject", pyproject_file, "--json", result_file]
+    options.extend(extra_options)
+    rc, stdout, stderr = run_cli(options=options, expected_rc=expected_rc)
+    if message:
+        assert message in stderr
+    if expected_rc == 0:
+        check_json_file_results(result_file=result_file, expected_file=expected_file, regen=regen)
 
 
 def check_setup_py_resolution(

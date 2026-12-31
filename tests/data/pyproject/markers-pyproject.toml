@@ -1,0 +1,8 @@
+[project]
+name = "markers-project"
+version = "0.1.0"
+requires-python = ">=3.8"
+dependencies = [
+    "zipp==3.8.0",
+    "colorama==0.4.6; sys_platform == 'win32'",
+]

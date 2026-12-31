@@ -25,6 +25,7 @@ from resolvelib import Resolver
 from _packagedcode.models import DependentPackage
 from _packagedcode.models import PackageData
 from _packagedcode.pypi import PipRequirementsFileHandler
+from _packagedcode.pypi import PyprojectTomlHandler
 from _packagedcode.pypi import PythonSetupPyHandler
 from _packagedcode.pypi import can_process_dependent_package
 from _packagedcode.pypi import get_resolved_purl
@@ -80,6 +81,7 @@ class Resolution(NamedTuple):
 def resolve_dependencies(
     requirement_files=tuple(),
     pylock_files=tuple(),
+    pyproject_files=tuple(),
     setup_py_file=None,
     specifiers=tuple(),
     python_version=None,
@@ -104,7 +106,8 @@ def resolve_dependencies(
     """
     Resolve the dependencies for the package requirements listed in one or
     more ``requirement_files``, one or more PEP 751 ``pylock_files``, one or
-    more ``specifiers`` and one setuptools ``setup_py_file`` file.
+    more ``pyproject_files``, one or more ``specifiers`` and one setuptools
+    ``setup_py_file`` file.
 
     Resolve the dependencies for the requested ``python_version`` PYVER and
     ``operating_system`` OS combination defaulting Python version 3.8 and
@@ -198,6 +201,35 @@ def resolve_dependencies(
             dict(
                 type="file",
                 path=pylock_path,
+                package_data=[package_data.to_dict()],
+            )
+        )
+
+    # pyproject.toml
+    for pyproject_file in pyproject_files:
+        package_data = list(PyprojectTomlHandler.parse(location=pyproject_file))
+        assert len(package_data) == 1
+        package_data = package_data[0]
+        python_requires = package_data.extra_data.get("python_requires")
+        if not utils_pypi.valid_python_version(
+            python_version=get_python_version_from_env_tag(python_version),
+            python_requires=python_requires,
+        ):
+            raise Exception(
+                f"Python version {get_python_version_from_env_tag(python_version)} "
+                f"is not compatible with pyproject.toml {pyproject_file} "
+                f"python_requires {python_requires}",
+            )
+        for dep in package_data.dependencies:
+            if dep.scope == "install":
+                direct_dependencies.append(dep)
+        pyproject_path = pyproject_file
+        if generic_paths:
+            pyproject_path = utils.remove_test_data_dir_variable_prefix(path=pyproject_file)
+        files.append(
+            dict(
+                type="file",
+                path=pyproject_path,
                 package_data=[package_data.to_dict()],
             )
         )

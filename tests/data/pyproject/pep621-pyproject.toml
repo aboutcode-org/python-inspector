@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "example-project"
+version = "0.1.0"
+description = "A PEP 621 test project"
+requires-python = ">=3.8"
+dependencies = [
+    "zipp==3.8.0",
+]
+authors = [
+    {name = "Example Author", email = "author@example.org"},
+]
+keywords = ["test"]
+license = {text = "MIT"}
+
+[project.urls]
+Homepage = "https://example.org/app"
+
+[project.optional-dependencies]
+docs = [
+    "sphinx>=7",
+]
