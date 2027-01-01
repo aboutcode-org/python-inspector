@@ -43,6 +43,11 @@ v0.15.7
   when no extra is selected.
   https://github.com/aboutcode-org/python-inspector/issues/239
 
+- Copy a cached download to its per-origin path when the system does not
+  allow symlinks, as on Windows without Developer Mode. Resolving any
+  requirement failed there with ``OSError: [WinError 1314]``.
+  https://github.com/aboutcode-org/python-inspector/issues/298
+
 v0.15.6
 -----------
 - Stop a shared download cache from mixing wheels that share a filename.
