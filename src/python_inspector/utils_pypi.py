@@ -10,6 +10,7 @@
 #
 import asyncio
 import email
+import filecmp
 import hashlib
 import itertools
 import os
@@ -2037,12 +2038,24 @@ def _origin_alias_path(dest_dir, path_or_url, filename):
 def _link_cached_file(cache_path, alias_path):
     """
     Point ``alias_path`` at ``cache_path`` without replacing another origin's alias.
+    Copy the file where symlinks are not allowed, as on Windows by default.
     """
     os.makedirs(os.path.dirname(alias_path), exist_ok=True)
     temporary = f"{alias_path}.{os.getpid()}.{time.time_ns()}.tmp"
     try:
-        os.symlink(os.path.abspath(cache_path), temporary)
-        os.replace(temporary, alias_path)
+        try:
+            os.symlink(os.path.abspath(cache_path), temporary)
+        except OSError:
+            if os.path.exists(alias_path) and filecmp.cmp(cache_path, alias_path, shallow=False):
+                return
+            shutil.copyfile(cache_path, temporary)
+        try:
+            os.replace(temporary, alias_path)
+        except PermissionError:
+            # Windows does not replace a file that another process has open.
+            if not filecmp.cmp(temporary, alias_path, shallow=False):
+                raise
+            os.unlink(temporary)
     except Exception:
         if os.path.lexists(temporary):
             os.unlink(temporary)

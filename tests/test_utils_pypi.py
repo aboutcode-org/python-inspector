@@ -9,6 +9,7 @@
 # See https://aboutcode.org for more information about nexB OSS projects.
 #
 
+import os
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote_plus
@@ -291,6 +292,44 @@ async def test_same_wheel_filename_from_different_indexes_keeps_distinct_bytes(
     assert Path(attacker_path).read_bytes() == b"attacker-bytes"
     assert not (cache_dir / filename).exists()
     assert not (cache_dir / filename).is_symlink()
+
+
+def test_link_cached_file_copies_when_symlinks_are_not_allowed(tmp_path, monkeypatch):
+    def symlink_not_allowed(*args, **kwargs):
+        raise OSError("A required privilege is not held by the client")
+
+    monkeypatch.setattr(utils_pypi.os, "symlink", symlink_not_allowed)
+    cached = tmp_path / "cached"
+    alias = tmp_path / "origins" / "demo-1.0.0-py3-none-any.whl"
+
+    for content in (b"first", b"second"):
+        cached.write_bytes(content)
+        utils_pypi._link_cached_file(str(cached), str(alias))
+        assert alias.read_bytes() == content
+
+    assert os.listdir(alias.parent) == [alias.name]
+
+
+def test_link_cached_file_keeps_an_identical_file_that_is_in_use(tmp_path, monkeypatch):
+    def file_in_use(*args, **kwargs):
+        raise PermissionError("Access is denied")
+
+    cached = tmp_path / "cached"
+    alias = tmp_path / "origins" / "demo-1.0.0-py3-none-any.whl"
+    cached.write_bytes(b"first")
+    utils_pypi._link_cached_file(str(cached), str(alias))
+    alias.unlink()
+    alias.write_bytes(b"first")
+    monkeypatch.setattr(utils_pypi.os, "replace", file_in_use)
+
+    utils_pypi._link_cached_file(str(cached), str(alias))
+    assert alias.read_bytes() == b"first"
+
+    cached.write_bytes(b"second")
+    with pytest.raises(PermissionError):
+        utils_pypi._link_cached_file(str(cached), str(alias))
+
+    assert os.listdir(alias.parent) == [alias.name]
 
 
 def test_windows_drive_and_unc_paths_are_local():
